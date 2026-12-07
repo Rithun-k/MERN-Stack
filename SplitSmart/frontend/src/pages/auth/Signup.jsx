@@ -19,15 +19,19 @@ function Signup({ onSignup, onNavigate }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [otp, setOtp] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [agree, setAgree] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setMessage("");
 
     if (!name.trim() || !email.trim() || !password || !confirmPassword) {
       setError("Please fill in all fields.");
@@ -57,44 +61,83 @@ function Signup({ onSignup, onNavigate }) {
     try {
       setLoading(true);
 
-      const response = await fetch(
-        "http://localhost:5000/api/auth/register",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name: name.trim(),
-            email: email.trim(),
-            password,
-          }),
-        }
-      );
+      const response = await fetch("/api/auth/signup/send-otp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Registration failed.");
+        throw new Error(data.message || "Unable to send verification OTP.");
       }
 
-      // Save JWT token
+      setOtpSent(true);
+      setMessage("Verification OTP sent to your email address.");
+    } catch (err) {
+      console.error("Signup OTP Error:", err);
+
+      setError(
+        err.message === "Failed to fetch"
+          ? "Cannot connect to server. Please try again."
+          : err.message
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setError("");
+    setMessage("");
+
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Please enter a valid 6-digit OTP.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const response = await fetch("/api/auth/signup/verify-otp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          otp: otp.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "OTP verification failed.");
+      }
+
       localStorage.setItem("splitSmartToken", data.token);
 
-      // Pass real registered user details to App.jsx
       onSignup({
         id: data.user.id,
         name: data.user.name,
         email: data.user.email,
         token: data.token,
       });
-
     } catch (err) {
-      console.error("Signup Error:", err);
+      console.error("OTP Verification Error:", err);
 
       setError(
         err.message === "Failed to fetch"
-          ? "Cannot connect to server. Please check whether the backend is running."
+          ? "Cannot connect to server. Please try again."
           : err.message
       );
     } finally {
@@ -170,115 +213,183 @@ function Signup({ onSignup, onNavigate }) {
             <span>SplitSmart</span>
           </div>
 
-          <div className="auth-heading">
-            <span className="form-eyebrow">GET STARTED</span>
-            <h2>Create your account</h2>
-            <p>Join SplitSmart and make group expenses easier.</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="auth-form">
-            <div className="form-group">
-              <label htmlFor="signup-name">Full name</label>
-
-              <div className="auth-input-wrapper">
-                <User size={19} />
-                <input
-                  id="signup-name"
-                  type="text"
-                  placeholder="Enter your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
+          {!otpSent ? (
+            <>
+              <div className="auth-heading">
+                <span className="form-eyebrow">GET STARTED</span>
+                <h2>Create your account</h2>
+                <p>Join SplitSmart and make group expenses easier.</p>
               </div>
-            </div>
 
-            <div className="form-group">
-              <label htmlFor="signup-email">Email address</label>
+              <form onSubmit={handleSubmit} className="auth-form">
+                <div className="form-group">
+                  <label htmlFor="signup-name">Full name</label>
 
-              <div className="auth-input-wrapper">
-                <Mail size={19} />
-                <input
-                  id="signup-email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+                  <div className="auth-input-wrapper">
+                    <User size={19} />
+                    <input
+                      id="signup-name"
+                      type="text"
+                      placeholder="Enter your name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="signup-email">Email address</label>
+
+                  <div className="auth-input-wrapper">
+                    <Mail size={19} />
+                    <input
+                      id="signup-email"
+                      type="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="signup-password">Password</label>
+
+                  <div className="auth-input-wrapper">
+                    <Lock size={19} />
+
+                    <input
+                      id="signup-password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="At least 6 characters"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+
+                    <button
+                      type="button"
+                      className="password-toggle"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="signup-confirm">Confirm password</label>
+
+                  <div className="auth-input-wrapper">
+                    <Lock size={19} />
+
+                    <input
+                      id="signup-confirm"
+                      type="password"
+                      placeholder="Re-enter your password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="terms-row">
+                  <input
+                    id="terms-agree"
+                    type="checkbox"
+                    checked={agree}
+                    onChange={(e) => setAgree(e.target.checked)}
+                  />
+
+                  <label htmlFor="terms-agree">
+                    I agree to the{" "}
+                    <button
+                      type="button"
+                      className="terms-link"
+                      onClick={() => setShowTerms(true)}
+                    >
+                      Terms & Conditions
+                    </button>
+                  </label>
+                </div>
+
+                {error && <div className="auth-error">{error}</div>}
+
+                <button
+                  type="submit"
+                  className="auth-submit"
+                  disabled={loading}
+                >
+                  {loading ? "Sending OTP..." : "Create account"}
+                  {!loading && <ArrowRight size={19} />}
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <div className="auth-heading">
+                <span className="form-eyebrow">EMAIL VERIFICATION</span>
+                <h2>Verify your email</h2>
+                <p>
+                  We sent a 6-digit verification code to
+                  <strong> {email}</strong>.
+                </p>
               </div>
-            </div>
 
-            <div className="form-group">
-              <label htmlFor="signup-password">Password</label>
+              <form onSubmit={handleVerifyOtp} className="auth-form">
+                <div className="form-group">
+                  <label htmlFor="signup-otp">Verification code</label>
 
-              <div className="auth-input-wrapper">
-                <Lock size={19} />
+                  <div className="auth-input-wrapper">
+                    <Mail size={19} />
+                    <input
+                      id="signup-otp"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Enter 6-digit OTP"
+                      value={otp}
+                      onChange={(e) =>
+                        setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                    />
+                  </div>
+                </div>
 
-                <input
-                  id="signup-password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="At least 6 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+                {message && (
+                  <div style={{ color: "#16a34a", marginBottom: "12px" }}>
+                    {message}
+                  </div>
+                )}
+
+                {error && <div className="auth-error">{error}</div>}
+
+                <button
+                  type="submit"
+                  className="auth-submit"
+                  disabled={loading}
+                >
+                  {loading ? "Verifying..." : "Verify and create account"}
+                  {!loading && <CheckCircle size={19} />}
+                </button>
 
                 <button
                   type="button"
-                  className="password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="back-link"
+                  style={{ marginTop: "15px" }}
+                  onClick={() => {
+                    setOtpSent(false);
+                    setOtp("");
+                    setError("");
+                    setMessage("");
+                  }}
                 >
-                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                  <ArrowRight size={18} />
+                  Change email or details
                 </button>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="signup-confirm">Confirm password</label>
-
-              <div className="auth-input-wrapper">
-                <Lock size={19} />
-
-                <input
-                  id="signup-confirm"
-                  type="password"
-                  placeholder="Re-enter your password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="terms-row">
-              <input
-                id="terms-agree"
-                type="checkbox"
-                checked={agree}
-                onChange={(e) => setAgree(e.target.checked)}
-              />
-
-              <label htmlFor="terms-agree">
-                I agree to the{" "}
-                <button
-                  type="button"
-                  className="terms-link"
-                  onClick={() => setShowTerms(true)}
-                >
-                  Terms & Conditions
-                </button>
-              </label>
-            </div>
-
-            {error && <div className="auth-error">{error}</div>}
-
-            <button
-              type="submit"
-              className="auth-submit"
-              disabled={loading}
-            >
-              {loading ? "Creating account..." : "Create account"}
-              {!loading && <ArrowRight size={19} />}
-            </button>
-          </form>
+              </form>
+            </>
+          )}
 
           <div className="auth-switch">
             Already have an account?

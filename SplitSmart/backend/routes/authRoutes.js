@@ -2,20 +2,26 @@ const express = require("express");
 const router = express.Router();
 
 const {
-  registerUser,
+  sendSignupOtp,
+  verifySignupOtp,
+  sendPasswordResetOtp,
+  resetPasswordWithOtp,
   loginUser,
-  getMe
+  getMe,
 } = require("../controllers/authController");
 
 const protect = require("../middleware/authMiddleware");
 
-// Signup
-router.post("/register", registerUser);
+// Signup OTP
+router.post("/signup/send-otp", sendSignupOtp);
+router.post("/signup/verify-otp", verifySignupOtp);
 
-// Login
+// Forgot password OTP
+router.post("/forgot-password/send-otp", sendPasswordResetOtp);
+router.post("/forgot-password/reset", resetPasswordWithOtp);
+
+// Login and user profile
 router.post("/login", loginUser);
-
-// Logged-in user details
 router.get("/me", protect, getMe);
 
 module.exports = router;

@@ -22,7 +22,7 @@ import Settlements from "./Settlements";
 import Reports from "./Reports";
 import Settings from "./Settings";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "/api";
 
 function calculateMyBalance(expenses, myName) {
   let youOwe = 0;
