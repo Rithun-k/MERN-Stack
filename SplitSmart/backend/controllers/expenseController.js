@@ -1,4 +1,6 @@
+const logger = require("../config/logger");
 
+const auditLogger = require("../config/auditLogger");
 const Expense = require("../models/Expense");
 const Group = require("../models/Group");
 
@@ -38,7 +40,7 @@ exports.getMyExpenses = async (req, res) => {
       expenses: expenses.map(formatExpense)
     });
   } catch (error) {
-    console.error("Get Expenses Error:", error);
+    logger.error("Get Expenses Error:", { error: error.message });
 
     res.status(500).json({
       success: false,
@@ -129,13 +131,20 @@ exports.createExpense = async (req, res) => {
       createdBy: req.userId
     });
 
+    auditLogger.info("Expense created", {
+      action: "EXPENSE_CREATED",
+      userId: req.userId,
+      expenseId: expense._id.toString(),
+      groupId: group._id.toString()
+    });
+
     res.status(201).json({
       success: true,
       message: "Expense created successfully",
       expense: formatExpense(expense)
     });
   } catch (error) {
-    console.error("Create Expense Error:", error);
+    logger.error("Create Expense Error:", { error: error.message });
 
     res.status(500).json({
       success: false,
@@ -220,13 +229,20 @@ exports.updateExpense = async (req, res) => {
 
     await expense.save();
 
+    auditLogger.info("Expense updated", {
+      action: "EXPENSE_UPDATED",
+      userId: req.userId,
+      expenseId: expense._id.toString(),
+      groupId: group._id.toString()
+    });
+
     res.status(200).json({
       success: true,
       message: "Expense updated successfully",
       expense: formatExpense(expense)
     });
   } catch (error) {
-    console.error("Update Expense Error:", error);
+    logger.error("Update Expense Error:", { error: error.message });
 
     res.status(500).json({
       success: false,
@@ -250,12 +266,19 @@ exports.deleteExpense = async (req, res) => {
       });
     }
 
+    auditLogger.info("Expense deleted", {
+      action: "EXPENSE_DELETED",
+      userId: req.userId,
+      expenseId: expense._id.toString(),
+      groupId: expense.group.toString()
+    });
+
     res.status(200).json({
       success: true,
       message: "Expense deleted successfully"
     });
   } catch (error) {
-    console.error("Delete Expense Error:", error);
+    logger.error("Delete Expense Error:", { error: error.message });
 
     res.status(500).json({
       success: false,

@@ -1,3 +1,4 @@
+const logger = require("../config/logger");
 const User = require("../models/User");
 const OtpVerification = require("../models/OtpVerification");
 const bcrypt = require("bcryptjs");
@@ -99,7 +100,7 @@ exports.sendSignupOtp = async (req, res) => {
       message: "Verification OTP sent to your email.",
     });
   } catch (error) {
-    console.error("Signup OTP Error:", error);
+    logger.error("Signup OTP Error:", { error: error.message });
     return res.status(500).json({
       success: false,
       message: "Unable to send OTP. Please try again.",
@@ -195,7 +196,7 @@ exports.verifySignupOtp = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Signup Verification Error:", error);
+    logger.error("Signup Verification Error:", { error: error.message });
     return res.status(500).json({
       success: false,
       message: "Server error during email verification",
@@ -267,7 +268,7 @@ exports.sendPasswordResetOtp = async (req, res) => {
       message: genericMessage,
     });
   } catch (error) {
-    console.error("Password Reset OTP Error:", error);
+    logger.error("Password Reset OTP Error:", { error: error.message });
     return res.status(500).json({
       success: false,
       message: "Unable to process your request. Please try again.",
@@ -359,7 +360,7 @@ exports.resetPasswordWithOtp = async (req, res) => {
       message: "Password reset successfully. Please login.",
     });
   } catch (error) {
-    console.error("Password Reset Error:", error);
+    logger.error("Password Reset Error:", { error: error.message });
     return res.status(500).json({
       success: false,
       message: "Server error while resetting password",
@@ -412,7 +413,7 @@ exports.loginUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Login Error:", error);
+    logger.error("Login Error:", { error: error.message });
     return res.status(500).json({
       success: false,
       message: "Server error during login",
@@ -437,7 +438,7 @@ exports.getMe = async (req, res) => {
       user,
     });
   } catch (error) {
-    console.error("Get User Error:", error);
+    logger.error("Get User Error:", { error: error.message });
     return res.status(500).json({
       success: false,
       message: "Server error",

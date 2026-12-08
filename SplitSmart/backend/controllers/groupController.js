@@ -1,7 +1,9 @@
+const logger = require("../config/logger");
 
 const Group = require("../models/Group");
 const Expense = require("../models/Expense");
 const Settlement = require("../models/Settlement");
+const auditLogger = require("../config/auditLogger");
 
 // CREATE GROUP
 exports.createGroup = async (req, res) => {
@@ -22,6 +24,14 @@ exports.createGroup = async (req, res) => {
       createdBy: req.userId
     });
 
+    // Record successful group creation
+    auditLogger.info("Group created", {
+      action: "GROUP_CREATED",
+      userId: req.userId,
+      groupId: group._id.toString(),
+      groupName: group.name
+    });
+
     res.status(201).json({
       success: true,
       message: "Group created successfully",
@@ -29,7 +39,7 @@ exports.createGroup = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Create Group Error:", error);
+    logger.error("Create Group Error:", { error: error.message });
 
     res.status(500).json({
       success: false,
@@ -52,7 +62,7 @@ exports.getMyGroups = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Get Groups Error:", error);
+    logger.error("Get Groups Error:", { error: error.message });
 
     res.status(500).json({
       success: false,
@@ -64,7 +74,6 @@ exports.getMyGroups = async (req, res) => {
 // DELETE GROUP AND ITS EXPENSES
 exports.deleteGroup = async (req, res) => {
   try {
-    // Find the group belonging to the logged-in user
     const group = await Group.findOne({
       _id: req.params.id,
       createdBy: req.userId
@@ -77,20 +86,27 @@ exports.deleteGroup = async (req, res) => {
       });
     }
 
-    // Delete all expenses belonging to this group
     await Expense.deleteMany({
       group: group._id,
       createdBy: req.userId
     });
-    await Settlement.deleteMany({
-  group: group._id,
-  createdBy: req.userId
-});
 
-    // Delete the group
+    await Settlement.deleteMany({
+      group: group._id,
+      createdBy: req.userId
+    });
+
     await Group.findOneAndDelete({
       _id: group._id,
       createdBy: req.userId
+    });
+
+    // Record successful group deletion
+    auditLogger.info("Group deleted", {
+      action: "GROUP_DELETED",
+      userId: req.userId,
+      groupId: group._id.toString(),
+      groupName: group.name
     });
 
     res.status(200).json({
@@ -99,7 +115,7 @@ exports.deleteGroup = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Delete Group Error:", error);
+    logger.error("Delete Group Error:", { error: error.message });
 
     res.status(500).json({
       success: false,

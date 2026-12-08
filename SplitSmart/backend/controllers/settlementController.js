@@ -1,6 +1,8 @@
+const logger = require("../config/logger");
 
 const Settlement = require("../models/Settlement");
 const Group = require("../models/Group");
+const auditLogger = require("../config/auditLogger");
 
 // GET MY SETTLEMENTS
 exports.getMySettlements = async (req, res) => {
@@ -26,7 +28,7 @@ exports.getMySettlements = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Get Settlements Error:", error);
+    logger.error("Get Settlements Error:", { error: error.message });
 
     res.status(500).json({
       success: false,
@@ -103,6 +105,13 @@ exports.createSettlement = async (req, res) => {
       createdBy: req.userId
     });
 
+    auditLogger.info("Settlement recorded", {
+      action: "SETTLEMENT_RECORDED",
+      userId: req.userId,
+      settlementId: settlement._id.toString(),
+      groupId: group._id.toString()
+    });
+
     res.status(201).json({
       success: true,
       message: "Settlement recorded successfully",
@@ -118,7 +127,7 @@ exports.createSettlement = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Create Settlement Error:", error);
+    logger.error("Create Settlement Error:", { error: error.message });
 
     res.status(500).json({
       success: false,
