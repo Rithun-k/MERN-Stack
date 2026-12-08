@@ -15,6 +15,7 @@ import SystemBanner from "../components/SystemBanner";
 import ExpenseCard from "../components/ExpenseCard";
 import GroupCard from "../components/GroupCard";
 import Notification from "../components/Notification";
+import ChatAssistant from "../components/ChatAssistant";
 
 import Groups from "./Groups";
 import Expenses from "./Expenses";
@@ -680,6 +681,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           {renderPage()}
         </div>
       </main>
+
+      {/* SPLITSMART AI ASSISTANT */}
+      <ChatAssistant />
     </div>
   );
 }

@@ -14,7 +14,7 @@ const app = express();
 const groupRoutes = require("./routes/groupRoutes");
 const expenseRoutes = require("./routes/expenseRoutes");
 const settlementRoutes = require("./routes/settlementRoutes");
-
+const aiRoutes = require("./routes/aiRoutes");
 
 app.use(cors());
 app.use(express.json());
@@ -32,7 +32,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/settlements", settlementRoutes);
-
+app.use("/api/ai", aiRoutes);
 const PORT = process.env.PORT || 5000;
 
 // Connect MongoDB
