@@ -8,7 +8,7 @@ import {
   Check
 } from "lucide-react";
 
-const API_URL = "/api";
+const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 function formatMoney(amount) {
   return `₹${Number(amount || 0).toLocaleString("en-IN", {

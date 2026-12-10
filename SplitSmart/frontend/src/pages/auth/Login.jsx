@@ -12,6 +12,8 @@ import {
   ChartNoAxesCombined,
 } from "lucide-react";
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+
 function Login({ onLogin, onNavigate }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,10 +43,8 @@ function Login({ onLogin, onNavigate }) {
     try {
       setLoading(true);
 
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
-const response = await fetch(
-  `${API_BASE_URL}/auth/login`,
+      const response = await fetch(
+        `${API_BASE_URL}/auth/login`,
         {
           method: "POST",
           headers: {

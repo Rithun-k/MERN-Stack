@@ -18,6 +18,9 @@ import "./styles/extra-pages.css";
 import "./styles/logout-modal.css";
 import "./styles/home.css";
 
+// Production backend URL from Vercel environment variables
+const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+
 function App() {
   const [currentPage, setCurrentPage] = useState("home");
   const [user, setUser] = useState(null);
@@ -35,15 +38,12 @@ function App() {
       }
 
       try {
-        const response = await fetch(
-          "/api/auth/me",
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const response = await fetch(`${API_URL}/auth/me`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
 
         const data = await response.json();
 
@@ -182,9 +182,7 @@ function App() {
 
   // Forgot Password
   if (currentPage === "forgot") {
-    return (
-      <ForgotPassword onNavigate={setCurrentPage} />
-    );
+    return <ForgotPassword onNavigate={setCurrentPage} />;
   }
 
   // Login

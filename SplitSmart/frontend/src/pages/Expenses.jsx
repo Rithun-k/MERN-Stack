@@ -11,7 +11,8 @@ import {
   Wallet
 } from "lucide-react";
 
-const API_URL = "/api";
+// Backend API URL
+const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 function Expenses({
   groups,
@@ -44,7 +45,6 @@ function Expenses({
   const [form, setForm] = useState(() => createEmptyForm());
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  // API loading states
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -177,7 +177,6 @@ function Expenses({
 
     let shares = {};
 
-    // Equal split calculation
     if (form.splitType === "equal") {
       const baseShare =
         Math.floor((amount / selectedMembers.length) * 100) / 100;
@@ -195,7 +194,6 @@ function Expenses({
         remainingPaise -= extraPaise;
       });
     } else {
-      // Unequal split calculation
       selectedMembers.forEach((name) => {
         shares[name] = Number(form.shares[name] || 0);
       });
@@ -222,7 +220,6 @@ function Expenses({
       }
     }
 
-    // Data sent to backend
     const expenseData = {
       title: form.title.trim(),
       amount: Math.round(amount * 100) / 100,
@@ -269,7 +266,6 @@ function Expenses({
         throw new Error(data.message || "Could not save expense");
       }
 
-      // Update frontend only after MongoDB confirms success
       const savedExpense = {
         ...data.expense,
         id: data.expense.id || data.expense._id,

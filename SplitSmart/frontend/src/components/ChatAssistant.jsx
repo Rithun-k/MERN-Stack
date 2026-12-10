@@ -9,6 +9,9 @@ import {
 } from "lucide-react";
 import "./ChatAssistant.css";
 
+// Backend API URL
+const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+
 function ChatAssistant() {
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -72,7 +75,7 @@ function ChatAssistant() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/ai/chat", {
+      const response = await fetch(`${API_URL}/ai/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -103,14 +106,14 @@ function ChatAssistant() {
       ]);
 
       // Notify Dashboard when an action has been completed.
-     if (
-  data.action === "GROUP_CREATED" ||
-  data.action === "EXPENSE_CREATED"
-) {
-  window.dispatchEvent(
-    new CustomEvent("splitsmart-data-refresh")
-  );
-}
+      if (
+        data.action === "GROUP_CREATED" ||
+        data.action === "EXPENSE_CREATED"
+      ) {
+        window.dispatchEvent(
+          new CustomEvent("splitsmart-data-refresh")
+        );
+      }
 
     } catch (error) {
       console.error("AI Chat Error:", error);

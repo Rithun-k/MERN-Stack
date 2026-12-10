@@ -11,6 +11,8 @@ import {
   EyeOff,
 } from "lucide-react";
 
+const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+
 function ForgotPassword({ onNavigate }) {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -36,7 +38,7 @@ function ForgotPassword({ onNavigate }) {
     try {
       setLoading(true);
 
-      const response = await fetch("/api/auth/forgot-password/send-otp", {
+      const response = await fetch(`${API_URL}/auth/forgot-password/send-otp`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -88,7 +90,7 @@ function ForgotPassword({ onNavigate }) {
     try {
       setLoading(true);
 
-      const response = await fetch("/api/auth/forgot-password/reset", {
+      const response = await fetch(`${API_URL}/auth/forgot-password/reset`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

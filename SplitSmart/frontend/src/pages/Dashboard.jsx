@@ -23,7 +23,8 @@ import Settlements from "./Settlements";
 import Reports from "./Reports";
 import Settings from "./Settings";
 
-const API_URL = "/api";
+// Backend API URL
+const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 function calculateMyBalance(expenses, myName) {
   let youOwe = 0;

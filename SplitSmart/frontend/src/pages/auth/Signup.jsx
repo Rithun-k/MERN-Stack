@@ -14,6 +14,8 @@ import {
   CheckCircle,
 } from "lucide-react";
 
+const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+
 function Signup({ onSignup, onNavigate }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -61,7 +63,7 @@ function Signup({ onSignup, onNavigate }) {
     try {
       setLoading(true);
 
-      const response = await fetch("/api/auth/signup/send-otp", {
+      const response = await fetch(`${API_URL}/auth/signup/send-otp`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -107,7 +109,7 @@ function Signup({ onSignup, onNavigate }) {
     try {
       setLoading(true);
 
-      const response = await fetch("/api/auth/signup/verify-otp", {
+      const response = await fetch(`${API_URL}/auth/signup/verify-otp`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
