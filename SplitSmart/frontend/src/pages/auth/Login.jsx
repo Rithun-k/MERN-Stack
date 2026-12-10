@@ -41,8 +41,10 @@ function Login({ onLogin, onNavigate }) {
     try {
       setLoading(true);
 
-      const response = await fetch(
-        "/api/auth/login",
+      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+const response = await fetch(
+  `${API_BASE_URL}/auth/login`,
         {
           method: "POST",
           headers: {
