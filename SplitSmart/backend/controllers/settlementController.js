@@ -1,3 +1,4 @@
+
 const logger = require("../config/logger");
 
 const Settlement = require("../models/Settlement");
@@ -21,16 +22,18 @@ exports.getMySettlements = async (req, res) => {
       date: item.date
     }));
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: formattedSettlements.length,
       settlements: formattedSettlements
     });
 
   } catch (error) {
-    logger.error("Get Settlements Error:", { error: error.message });
+    logger.error("Get Settlements Error:", {
+      error: error.message
+    });
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Server error while fetching settlements"
     });
@@ -48,23 +51,43 @@ exports.createSettlement = async (req, res) => {
       date
     } = req.body;
 
-    if (!groupId || !from || !to || !amount) {
+    // Validate required fields and their types
+    if (
+      typeof groupId !== "string" ||
+      !groupId.trim() ||
+      typeof from !== "string" ||
+      !from.trim() ||
+      typeof to !== "string" ||
+      !to.trim() ||
+      amount === undefined ||
+      amount === null ||
+      amount === ""
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please provide all settlement details"
       });
     }
 
-    if (from.trim() === to.trim()) {
+    const cleanFrom = from.trim();
+    const cleanTo = to.trim();
+
+    // Prevent same person as payer and receiver
+    if (cleanFrom === cleanTo) {
       return res.status(400).json({
         success: false,
         message: "Payer and receiver cannot be the same person"
       });
     }
 
+    // Validate settlement amount
     const paymentAmount = Number(amount);
 
-    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+    if (
+      !Number.isFinite(paymentAmount) ||
+      paymentAmount <= 0 ||
+      !Number.isSafeInteger(Math.round(paymentAmount * 100))
+    ) {
       return res.status(400).json({
         success: false,
         message: "Enter a valid settlement amount"
@@ -86,8 +109,8 @@ exports.createSettlement = async (req, res) => {
 
     // Verify both people belong to the group
     if (
-      !group.members.includes(from.trim()) ||
-      !group.members.includes(to.trim())
+      !group.members.includes(cleanFrom) ||
+      !group.members.includes(cleanTo)
     ) {
       return res.status(400).json({
         success: false,
@@ -95,16 +118,18 @@ exports.createSettlement = async (req, res) => {
       });
     }
 
+    // Save settlement
     const settlement = await Settlement.create({
       group: group._id,
       groupName: group.name,
-      from: from.trim(),
-      to: to.trim(),
+      from: cleanFrom,
+      to: cleanTo,
       amount: Math.round(paymentAmount * 100) / 100,
       date: date || new Date().toISOString(),
       createdBy: req.userId
     });
 
+    // Audit log
     auditLogger.info("Settlement recorded", {
       action: "SETTLEMENT_RECORDED",
       userId: req.userId,
@@ -112,7 +137,7 @@ exports.createSettlement = async (req, res) => {
       groupId: group._id.toString()
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Settlement recorded successfully",
       settlement: {
@@ -127,9 +152,11 @@ exports.createSettlement = async (req, res) => {
     });
 
   } catch (error) {
-    logger.error("Create Settlement Error:", { error: error.message });
+    logger.error("Create Settlement Error:", {
+      error: error.message
+    });
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Server error while recording settlement"
     });

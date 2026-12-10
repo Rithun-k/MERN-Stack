@@ -11,6 +11,8 @@ require("dotenv").config();
 const authRoutes = require("./routes/authRoutes");
 
 const app = express();
+// Trust the single Nginx reverse proxy
+app.set("trust proxy", 1);
 const groupRoutes = require("./routes/groupRoutes");
 const expenseRoutes = require("./routes/expenseRoutes");
 const settlementRoutes = require("./routes/settlementRoutes");
@@ -36,8 +38,9 @@ app.use("/api/ai", aiRoutes);
 const PORT = process.env.PORT || 5000;
 
 // Connect MongoDB
-mongoose
-  .connect(process.env.MONGO_URI)
+mongoose.connect(process.env.MONGO_URI, {
+  dbName: "splitsmart"
+})
   .then(() => {
     console.log("MongoDB Connected Successfully!");
 

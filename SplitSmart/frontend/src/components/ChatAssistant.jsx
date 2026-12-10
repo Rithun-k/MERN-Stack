@@ -5,8 +5,7 @@ import {
   X,
   Send,
   Sparkles,
-  LoaderCircle,
-  MessageCircle
+  LoaderCircle
 } from "lucide-react";
 import "./ChatAssistant.css";
 
@@ -18,7 +17,7 @@ function ChatAssistant() {
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Hi! I'm your SplitSmart AI Assistant. 👋\n\nI can help you understand expense splitting, group budgets, settlements and more.\n\nWhat would you like to know?"
+      text: "Hi bro! I'm your SplitSmart AI Assistant. 👋\n\nYou can talk to me naturally in English, Tamil or Tanglish.\n\nI can help create groups, manage expenses, understand balances and settlements.\n\nWhat would you like to do?"
     }
   ]);
 
@@ -50,6 +49,17 @@ function ChatAssistant() {
       return;
     }
 
+    // Preserve earlier messages before adding the latest message.
+    const conversationHistory = messages
+      .filter((item) =>
+        ["user", "assistant"].includes(item.role)
+      )
+      .slice(-12)
+      .map((item) => ({
+        role: item.role,
+        text: item.text
+      }));
+
     setMessages((previous) => [
       ...previous,
       {
@@ -69,7 +79,8 @@ function ChatAssistant() {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          message: userMessage
+          message: userMessage,
+          history: conversationHistory
         })
       });
 
@@ -85,9 +96,22 @@ function ChatAssistant() {
         ...previous,
         {
           role: "assistant",
-          text: data.reply
+          text: data.reply || "I'm here to help!",
+          action: data.action || null,
+          group: data.group || null
         }
       ]);
+
+      // Notify Dashboard when an action has been completed.
+     if (
+  data.action === "GROUP_CREATED" ||
+  data.action === "EXPENSE_CREATED"
+) {
+  window.dispatchEvent(
+    new CustomEvent("splitsmart-data-refresh")
+  );
+}
+
     } catch (error) {
       console.error("AI Chat Error:", error);
 
@@ -95,7 +119,9 @@ function ChatAssistant() {
         ...previous,
         {
           role: "assistant",
-          text: error.message || "Something went wrong. Please try again."
+          text:
+            error.message ||
+            "Something went wrong. Please try again."
         }
       ]);
     } finally {
@@ -163,6 +189,7 @@ function ChatAssistant() {
                       ? "user-message"
                       : "assistant-message"
                   }`}
+                  style={{ whiteSpace: "pre-wrap" }}
                 >
                   {item.text}
                 </div>
@@ -176,8 +203,11 @@ function ChatAssistant() {
                 </div>
 
                 <div className="ai-message-bubble assistant-message ai-typing">
-                  <LoaderCircle size={16} className="ai-spinner" />
-                  Gemini is thinking...
+                  <LoaderCircle
+                    size={16}
+                    className="ai-spinner"
+                  />
+                  Understanding your message...
                 </div>
               </div>
             )}
@@ -185,10 +215,13 @@ function ChatAssistant() {
             <div ref={messagesEndRef} />
           </div>
 
-          <form className="ai-chat-input-area" onSubmit={sendMessage}>
+          <form
+            className="ai-chat-input-area"
+            onSubmit={sendMessage}
+          >
             <input
               type="text"
-              placeholder="Ask anything..."
+              placeholder="Talk to SplitSmart in English or Tamil..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               disabled={loading}
@@ -201,7 +234,10 @@ function ChatAssistant() {
               aria-label="Send message"
             >
               {loading ? (
-                <LoaderCircle size={19} className="ai-spinner" />
+                <LoaderCircle
+                  size={19}
+                  className="ai-spinner"
+                />
               ) : (
                 <Send size={19} />
               )}

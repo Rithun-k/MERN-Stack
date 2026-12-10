@@ -1,3 +1,4 @@
+
 const logger = require("../config/logger");
 const User = require("../models/User");
 const OtpVerification = require("../models/OtpVerification");
@@ -23,12 +24,102 @@ const OTP_EXPIRY = 5 * 60 * 1000;
 const RESEND_COOLDOWN = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
+// Atomically verify and consume an OTP
+const consumeOtpOnce = async (email, purpose, otp) => {
+  const now = new Date();
+
+  const existingOtp = await OtpVerification.findOne({
+    email,
+    purpose,
+  });
+
+  if (!existingOtp) {
+    return { status: "NOT_FOUND" };
+  }
+
+  if (existingOtp.expiresAt <= now) {
+    await OtpVerification.deleteOne({
+      _id: existingOtp._id,
+      expiresAt: { $lte: now },
+    });
+
+    return { status: "EXPIRED" };
+  }
+
+  if (existingOtp.attempts >= MAX_ATTEMPTS) {
+    await OtpVerification.deleteOne({
+      _id: existingOtp._id,
+      attempts: { $gte: MAX_ATTEMPTS },
+    });
+
+    return { status: "MAX_ATTEMPTS" };
+  }
+
+  const submittedHash = hashOtp(otp);
+
+  // Incorrect OTP: increment attempts atomically
+  if (submittedHash !== existingOtp.otpHash) {
+    const updatedOtp = await OtpVerification.findOneAndUpdate(
+      {
+        _id: existingOtp._id,
+        expiresAt: { $gt: new Date() },
+        attempts: { $lt: MAX_ATTEMPTS },
+      },
+      {
+        $inc: { attempts: 1 },
+      },
+      {
+        new: true,
+      }
+    );
+
+    if (!updatedOtp) {
+      return { status: "UNAVAILABLE" };
+    }
+
+    if (updatedOtp.attempts >= MAX_ATTEMPTS) {
+      await OtpVerification.deleteOne({
+        _id: updatedOtp._id,
+        attempts: { $gte: MAX_ATTEMPTS },
+      });
+
+      return { status: "MAX_ATTEMPTS" };
+    }
+
+    return { status: "INCORRECT" };
+  }
+
+  // Correct OTP: only one request can delete and receive it
+  const verification = await OtpVerification.findOneAndDelete({
+    _id: existingOtp._id,
+    otpHash: submittedHash,
+    expiresAt: { $gt: new Date() },
+    attempts: { $lt: MAX_ATTEMPTS },
+  });
+
+  if (!verification) {
+    return { status: "UNAVAILABLE" };
+  }
+
+  return {
+    status: "SUCCESS",
+    verification,
+  };
+};
+
 // Send signup OTP
 exports.sendSignupOtp = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string" ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please fill all fields",
@@ -51,7 +142,9 @@ exports.sendSignupOtp = async (req, res) => {
 
     const normalizedEmail = normalizeEmail(email);
 
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (existingUser) {
       return res.status(409).json({
@@ -79,7 +172,10 @@ exports.sendSignupOtp = async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 10);
 
     await OtpVerification.findOneAndUpdate(
-      { email: normalizedEmail, purpose: "signup" },
+      {
+        email: normalizedEmail,
+        purpose: "signup",
+      },
       {
         email: normalizedEmail,
         purpose: "signup",
@@ -90,7 +186,11 @@ exports.sendSignupOtp = async (req, res) => {
         attempts: 0,
         lastSentAt: new Date(),
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      {
+        upsert: true,
+        new: true,
+        setDefaultsOnInsert: true,
+      }
     );
 
     await sendOtpEmail(normalizedEmail, otp, "signup");
@@ -99,8 +199,12 @@ exports.sendSignupOtp = async (req, res) => {
       success: true,
       message: "Verification OTP sent to your email.",
     });
+
   } catch (error) {
-    logger.error("Signup OTP Error:", { error: error.message });
+    logger.error("Signup OTP Error:", {
+      error: error.message,
+    });
+
     return res.status(500).json({
       success: false,
       message: "Unable to send OTP. Please try again.",
@@ -113,7 +217,12 @@ exports.verifySignupOtp = async (req, res) => {
   try {
     const { email, otp } = req.body;
 
-    if (!email || !otp) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      otp === undefined ||
+      otp === null
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email and OTP are required",
@@ -121,54 +230,52 @@ exports.verifySignupOtp = async (req, res) => {
     }
 
     const normalizedEmail = normalizeEmail(email);
+    const cleanOtp = String(otp).trim();
 
-    const verification = await OtpVerification.findOne({
-      email: normalizedEmail,
-      purpose: "signup",
-    });
-
-    if (!verification) {
-      return res.status(400).json({
-        success: false,
-        message: "OTP not found. Please request a new OTP.",
-      });
-    }
-
-    if (verification.expiresAt.getTime() < Date.now()) {
-      await verification.deleteOne();
-      return res.status(400).json({
-        success: false,
-        message: "OTP expired. Please request a new one.",
-      });
-    }
-
-    if (verification.attempts >= MAX_ATTEMPTS) {
-      await verification.deleteOne();
-      return res.status(429).json({
-        success: false,
-        message: "Too many incorrect attempts. Please request a new OTP.",
-      });
-    }
-
-    const submittedHash = hashOtp(String(otp).trim());
-
-    if (
-      !/^\d{6}$/.test(String(otp).trim()) ||
-      submittedHash !== verification.otpHash
-    ) {
-      verification.attempts += 1;
-      await verification.save();
-
+    if (!/^\d{6}$/.test(cleanOtp)) {
       return res.status(400).json({
         success: false,
         message: "Incorrect OTP. Please try again.",
       });
     }
 
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const result = await consumeOtpOnce(
+      normalizedEmail,
+      "signup",
+      cleanOtp
+    );
+
+    if (result.status !== "SUCCESS") {
+      const messages = {
+        NOT_FOUND: [400, "OTP not found. Please request a new OTP."],
+        EXPIRED: [400, "OTP expired. Please request a new one."],
+        MAX_ATTEMPTS: [
+          429,
+          "Too many incorrect attempts. Please request a new OTP.",
+        ],
+        INCORRECT: [400, "Incorrect OTP. Please try again."],
+        UNAVAILABLE: [
+          400,
+          "OTP has already been used or is no longer valid.",
+        ],
+      };
+
+      const [statusCode, message] =
+        messages[result.status] || messages.UNAVAILABLE;
+
+      return res.status(statusCode).json({
+        success: false,
+        message,
+      });
+    }
+
+    const verification = result.verification;
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (existingUser) {
-      await verification.deleteOne();
       return res.status(409).json({
         success: false,
         message: "Email already registered. Please login.",
@@ -180,8 +287,6 @@ exports.verifySignupOtp = async (req, res) => {
       email: normalizedEmail,
       password: verification.passwordHash,
     });
-
-    await verification.deleteOne();
 
     const token = generateToken(user._id);
 
@@ -195,8 +300,19 @@ exports.verifySignupOtp = async (req, res) => {
         email: user.email,
       },
     });
+
   } catch (error) {
-    logger.error("Signup Verification Error:", { error: error.message });
+    logger.error("Signup Verification Error:", {
+      error: error.message,
+    });
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already registered. Please login.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Server error during email verification",
@@ -209,7 +325,10 @@ exports.sendPasswordResetOtp = async (req, res) => {
   try {
     const { email } = req.body;
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (
+      typeof email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please enter a valid email address",
@@ -218,9 +337,10 @@ exports.sendPasswordResetOtp = async (req, res) => {
 
     const normalizedEmail = normalizeEmail(email);
 
-    const user = await User.findOne({ email: normalizedEmail });
+    const user = await User.findOne({
+      email: normalizedEmail,
+    });
 
-    // Use the same response whether the account exists or not.
     const genericMessage =
       "If an account exists with this email, a password reset OTP has been sent.";
 
@@ -249,7 +369,10 @@ exports.sendPasswordResetOtp = async (req, res) => {
     const otp = createOtp();
 
     await OtpVerification.findOneAndUpdate(
-      { email: normalizedEmail, purpose: "reset" },
+      {
+        email: normalizedEmail,
+        purpose: "reset",
+      },
       {
         email: normalizedEmail,
         purpose: "reset",
@@ -258,7 +381,11 @@ exports.sendPasswordResetOtp = async (req, res) => {
         attempts: 0,
         lastSentAt: new Date(),
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      {
+        upsert: true,
+        new: true,
+        setDefaultsOnInsert: true,
+      }
     );
 
     await sendOtpEmail(normalizedEmail, otp, "reset");
@@ -267,8 +394,12 @@ exports.sendPasswordResetOtp = async (req, res) => {
       success: true,
       message: genericMessage,
     });
+
   } catch (error) {
-    logger.error("Password Reset OTP Error:", { error: error.message });
+    logger.error("Password Reset OTP Error:", {
+      error: error.message,
+    });
+
     return res.status(500).json({
       success: false,
       message: "Unable to process your request. Please try again.",
@@ -281,7 +412,14 @@ exports.resetPasswordWithOtp = async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body;
 
-    if (!email || !otp || !newPassword) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      otp === undefined ||
+      otp === null ||
+      typeof newPassword !== "string" ||
+      !newPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please fill all fields",
@@ -296,54 +434,50 @@ exports.resetPasswordWithOtp = async (req, res) => {
     }
 
     const normalizedEmail = normalizeEmail(email);
+    const cleanOtp = String(otp).trim();
 
-    const verification = await OtpVerification.findOne({
-      email: normalizedEmail,
-      purpose: "reset",
-    });
-
-    if (!verification) {
-      return res.status(400).json({
-        success: false,
-        message: "OTP not found. Please request a new OTP.",
-      });
-    }
-
-    if (verification.expiresAt.getTime() < Date.now()) {
-      await verification.deleteOne();
-      return res.status(400).json({
-        success: false,
-        message: "OTP expired. Please request a new one.",
-      });
-    }
-
-    if (verification.attempts >= MAX_ATTEMPTS) {
-      await verification.deleteOne();
-      return res.status(429).json({
-        success: false,
-        message: "Too many incorrect attempts. Please request a new OTP.",
-      });
-    }
-
-    const submittedHash = hashOtp(String(otp).trim());
-
-    if (
-      !/^\d{6}$/.test(String(otp).trim()) ||
-      submittedHash !== verification.otpHash
-    ) {
-      verification.attempts += 1;
-      await verification.save();
-
+    if (!/^\d{6}$/.test(cleanOtp)) {
       return res.status(400).json({
         success: false,
         message: "Incorrect OTP. Please try again.",
       });
     }
 
-    const user = await User.findOne({ email: normalizedEmail });
+    const result = await consumeOtpOnce(
+      normalizedEmail,
+      "reset",
+      cleanOtp
+    );
+
+    if (result.status !== "SUCCESS") {
+      const messages = {
+        NOT_FOUND: [400, "OTP not found. Please request a new OTP."],
+        EXPIRED: [400, "OTP expired. Please request a new one."],
+        MAX_ATTEMPTS: [
+          429,
+          "Too many incorrect attempts. Please request a new OTP.",
+        ],
+        INCORRECT: [400, "Incorrect OTP. Please try again."],
+        UNAVAILABLE: [
+          400,
+          "OTP has already been used or is no longer valid.",
+        ],
+      };
+
+      const [statusCode, message] =
+        messages[result.status] || messages.UNAVAILABLE;
+
+      return res.status(statusCode).json({
+        success: false,
+        message,
+      });
+    }
+
+    const user = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (!user) {
-      await verification.deleteOne();
       return res.status(400).json({
         success: false,
         message: "Unable to reset password. Please try again.",
@@ -351,16 +485,20 @@ exports.resetPasswordWithOtp = async (req, res) => {
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
-    await user.save();
+    user.passwordChangedAt = new Date();
 
-    await verification.deleteOne();
+    await user.save();
 
     return res.status(200).json({
       success: true,
       message: "Password reset successfully. Please login.",
     });
+
   } catch (error) {
-    logger.error("Password Reset Error:", { error: error.message });
+    logger.error("Password Reset Error:", {
+      error: error.message,
+    });
+
     return res.status(500).json({
       success: false,
       message: "Server error while resetting password",
@@ -373,7 +511,12 @@ exports.loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string" ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please enter email and password",
@@ -412,8 +555,12 @@ exports.loginUser = async (req, res) => {
         email: user.email,
       },
     });
+
   } catch (error) {
-    logger.error("Login Error:", { error: error.message });
+    logger.error("Login Error:", {
+      error: error.message,
+    });
+
     return res.status(500).json({
       success: false,
       message: "Server error during login",
@@ -437,8 +584,12 @@ exports.getMe = async (req, res) => {
       success: true,
       user,
     });
+
   } catch (error) {
-    logger.error("Get User Error:", { error: error.message });
+    logger.error("Get User Error:", {
+      error: error.message,
+    });
+
     return res.status(500).json({
       success: false,
       message: "Server error",

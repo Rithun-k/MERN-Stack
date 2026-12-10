@@ -4,7 +4,8 @@ const Group = require("../models/Group");
 const Expense = require("../models/Expense");
 const Settlement = require("../models/Settlement");
 const auditLogger = require("../config/auditLogger");
-
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // CREATE GROUP
 exports.createGroup = async (req, res) => {
   try {
@@ -16,7 +17,20 @@ exports.createGroup = async (req, res) => {
         message: "Group name is required"
       });
     }
+const existingGroup = await Group.findOne({
+  createdBy: req.userId,
+  name: {
+    $regex: `^${escapeRegex(name.trim())}$`,
+    $options: "i"
+  }
+});
 
+if (existingGroup) {
+  return res.status(409).json({
+    success: false,
+    message: `You already have a group named "${existingGroup.name}". Please choose another name.`
+  });
+}
     const group = await Group.create({
       name: name.trim(),
       description: description || "",

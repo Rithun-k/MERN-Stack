@@ -251,6 +251,76 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     fetchSettlements();
   }, []);
 
+  // REFRESH DASHBOARD DATA AFTER AI ACTIONS
+  useEffect(() => {
+    const refreshDashboardData = async () => {
+      const token = localStorage.getItem("splitSmartToken");
+
+      if (!token) return;
+
+      setGroupsLoading(true);
+      setExpensesLoading(true);
+      setSettlementsLoading(true);
+
+      try {
+        const headers = {
+          Authorization: `Bearer ${token}`
+        };
+
+        const [groupsResponse, expensesResponse, settlementsResponse] =
+          await Promise.all([
+            fetch(`${API_URL}/groups`, { headers }),
+            fetch(`${API_URL}/expenses`, { headers }),
+            fetch(`${API_URL}/settlements`, { headers })
+          ]);
+
+        const [groupsData, expensesData, settlementsData] =
+          await Promise.all([
+            groupsResponse.json(),
+            expensesResponse.json(),
+            settlementsResponse.json()
+          ]);
+
+        if (
+          !groupsResponse.ok ||
+          !groupsData.success ||
+          !expensesResponse.ok ||
+          !expensesData.success ||
+          !settlementsResponse.ok ||
+          !settlementsData.success
+        ) {
+          throw new Error("Unable to refresh SplitSmart data.");
+        }
+
+        setGroups((groupsData.groups || []).map(formatGroup));
+        setExpenses((expensesData.expenses || []).map(formatExpense));
+        setSettlements(
+          (settlementsData.settlements || []).map(formatSettlement)
+        );
+
+        console.log("SplitSmart dashboard data refreshed.");
+      } catch (error) {
+        console.error("Dashboard Refresh Error:", error);
+      } finally {
+        setGroupsLoading(false);
+        setExpensesLoading(false);
+        setSettlementsLoading(false);
+      }
+    };
+
+    window.addEventListener(
+      "splitsmart-data-refresh",
+      refreshDashboardData
+    );
+
+    return () => {
+      window.removeEventListener(
+        "splitsmart-data-refresh",
+        refreshDashboardData
+      );
+    };
+  }, []);
+
   const myBalance = calculateMyBalance(expenses, myName);
 
   const totalExpenses = expenses.reduce(
