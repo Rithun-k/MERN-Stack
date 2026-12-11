@@ -1,17 +1,11 @@
 
-const nodemailer = require("nodemailer");
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "smtp.gmail.com",
-  port: Number(process.env.SMTP_PORT || 587),
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_APP_PASSWORD,
-  },
-});
-
 exports.sendOtpEmail = async (email, otp, purpose) => {
+  const apiKey = process.env.RESEND_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is missing");
+  }
+
   const isSignup = purpose === "signup";
 
   const subject = isSignup
@@ -22,10 +16,15 @@ exports.sendOtpEmail = async (email, otp, purpose) => {
     ? "Verify Your Email Address"
     : "Reset Your Password";
 
-  try {
-    const info = await transporter.sendMail({
-      from: `"SplitSmart" <${process.env.SMTP_USER}>`,
-      to: email,
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: "SplitSmart <onboarding@resend.dev>",
+      to: [email],
       subject,
       text: `Your SplitSmart verification code is ${otp}. It expires in 5 minutes. Do not share this code with anyone.`,
       html: `
@@ -40,23 +39,25 @@ exports.sendOtpEmail = async (email, otp, purpose) => {
           <p style="color: #777;">SplitSmart Team</p>
         </div>
       `,
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    console.error("RESEND_API_ERROR:", {
+      status: response.status,
+      message: result.message,
+      name: result.name,
     });
 
-    console.log("OTP_EMAIL_SENT:", {
-      messageId: info.messageId,
-      purpose,
-    });
-
-    return info;
-  } catch (error) {
-    console.error("SMTP_SEND_ERROR:", {
-      code: error.code,
-      command: error.command,
-      responseCode: error.responseCode,
-      response: error.response,
-      message: error.message,
-    });
-
-    throw error;
+    throw new Error(result.message || "Resend email failed");
   }
+
+  console.log("OTP_EMAIL_SENT:", {
+    emailId: result.id,
+    purpose,
+  });
+
+  return result;
 };
