@@ -22,22 +22,41 @@ exports.sendOtpEmail = async (email, otp, purpose) => {
     ? "Verify Your Email Address"
     : "Reset Your Password";
 
-  await transporter.sendMail({
-    from: `"SplitSmart" <${process.env.SMTP_USER}>`,
-    to: email,
-    subject,
-    text: `Your SplitSmart verification code is ${otp}. It expires in 5 minutes. Do not share this code with anyone.`,
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 25px; border: 1px solid #ddd; border-radius: 10px;">
-        <h2 style="color: #2563eb;">SplitSmart</h2>
-        <h3>${heading}</h3>
-        <p>Your verification code is:</p>
-        <h1 style="letter-spacing: 8px; color: #2563eb;">${otp}</h1>
-        <p>This code expires in <b>5 minutes</b>.</p>
-        <p>Please do not share this code with anyone.</p>
-        <hr />
-        <p style="color: #777;">SplitSmart Team</p>
-      </div>
-    `,
-  });
+  try {
+    const info = await transporter.sendMail({
+      from: `"SplitSmart" <${process.env.SMTP_USER}>`,
+      to: email,
+      subject,
+      text: `Your SplitSmart verification code is ${otp}. It expires in 5 minutes. Do not share this code with anyone.`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 25px; border: 1px solid #ddd; border-radius: 10px;">
+          <h2 style="color: #2563eb;">SplitSmart</h2>
+          <h3>${heading}</h3>
+          <p>Your verification code is:</p>
+          <h1 style="letter-spacing: 8px; color: #2563eb;">${otp}</h1>
+          <p>This code expires in <b>5 minutes</b>.</p>
+          <p>Please do not share this code with anyone.</p>
+          <hr />
+          <p style="color: #777;">SplitSmart Team</p>
+        </div>
+      `,
+    });
+
+    console.log("OTP_EMAIL_SENT:", {
+      messageId: info.messageId,
+      purpose,
+    });
+
+    return info;
+  } catch (error) {
+    console.error("SMTP_SEND_ERROR:", {
+      code: error.code,
+      command: error.command,
+      responseCode: error.responseCode,
+      response: error.response,
+      message: error.message,
+    });
+
+    throw error;
+  }
 };
