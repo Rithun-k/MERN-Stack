@@ -1,17 +1,27 @@
+
 const logger = require("../config/logger");
 const auditLogger = require("../config/auditLogger");
 
 const User = require("../models/User");
 const Group = require("../models/Group");
 const Expense = require("../models/Expense");
+
 const { analyzeExpenses } = require("./aiAnalysis");
+const { validateExpenseData } = require("../utils/expenseValidator");
+const { recordAudit } = require("../utils/auditLogger");
+
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const getToday = () =>
-  new Date().toLocaleDateString("en-CA", {
-    timeZone: "Asia/Kolkata"
-  });
+const normalizeName = (value) =>
+  typeof value === "string"
+    ? value.trim().replace(/\s+/g, " ").toLowerCase()
+    : "";
+
+const isCurrentUserReference = (name) =>
+  ["ME", "MYSELF", "I"].includes(
+    String(name || "").trim().toUpperCase()
+  );
 
 const formatExpense = (expense) => ({
   id: expense._id.toString(),
@@ -31,6 +41,7 @@ const chatWithAI = async (req, res) => {
   try {
     const { message, history = [] } = req.body;
 
+    // VALIDATE MESSAGE
     if (
       typeof message !== "string" ||
       !message.trim() ||
@@ -56,12 +67,14 @@ const chatWithAI = async (req, res) => {
       });
     }
 
+    // CONNECT TO GEMINI
     const { GoogleGenAI } = await import("@google/genai");
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY
     });
 
+    // PREPARE CONVERSATION HISTORY
     const recentHistory = history
       .filter(
         (item) =>
@@ -86,6 +99,7 @@ const chatWithAI = async (req, res) => {
       )
       .join("\n");
 
+    // GEMINI SYSTEM INSTRUCTIONS
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
       contents: conversationText,
@@ -104,6 +118,7 @@ CAPABILITIES:
 1. Normal conversation.
 2. Create groups.
 3. Create expenses in existing groups.
+4. Analyse previously recorded expenses.
 
 Return ONLY valid JSON with this exact structure:
 
@@ -119,11 +134,11 @@ Return ONLY valid JSON with this exact structure:
   "participants": [],
   "splitType": null,
   "shares": {},
-  "date": null
-   "analysisType": null,
-"analysisGroupName": null,
-"analysisMember": null,
-"analysisMonth": null
+  "date": null,
+  "analysisType": null,
+  "analysisGroupName": null,
+  "analysisMember": null,
+  "analysisMonth": null
 }
 
 ALLOWED INTENTS:
@@ -143,7 +158,6 @@ GROUP CREATION:
 - Include only explicitly provided additional members.
 - Do not invent names.
 - The account creator is added by the backend.
-- If both group name and members are known, return CREATE_GROUP.
 - A group with only the creator is allowed if the user explicitly says so.
 
 EXPENSE CREATION:
@@ -164,17 +178,16 @@ EXPENSE CREATION:
 - If the user corrects a detail, use the latest correction.
 - If the user cancels, return CHAT.
 - Do not confuse group creation with expense creation.
-- If the user asks to add an expense, do not suggest creating a group.
 - Do not invent a group name, amount, payer or participants.
 - Do not assume everyone in the group is participating.
-- If the payer is not known, ask who paid.
-- If participants are not known, ask who should share the expense.
-- Understand "I paid", "naan paid", "nan than kattinen" as the account creator, but do not invent the creator's name.
+- If payer is unknown, ask who paid.
+- If participants are unknown, ask who should share the expense.
+- Understand "I paid", "naan paid", "nan than kattinen" as the account creator, using "ME" as paidBy.
 - Understand "all members" as all members of the selected group.
 - Use exact member names where the user has supplied them.
 - If the user says "equal", "equally", "sama split", or equivalent, use splitType "equal".
 - If the user requests specific amounts for each person, use splitType "unequal" and provide shares as an object.
-- If the split type is not clear, ask whether to split equally or use custom amounts.
+- If split type is unclear, ask whether to split equally or use custom amounts.
 - Do not calculate or invent custom shares.
 - Amount must be a number, not a formatted currency string.
 - Use category Food, Travel, Shopping, Bills or Other when reasonably clear.
@@ -195,16 +208,23 @@ USER: I paid.
 ASSISTANT: Who should share the expense?
 
 USER: Me, Shiva and Arun. Split equally.
-ASSISTANT: (Return CREATE_EXPENSE with groupName College Friends, expenseTitle dinner, amount 500, paidBy as the account creator reference "ME", participants ["ME","Shiva","Arun"], splitType equal.)
+ASSISTANT: Return CREATE_EXPENSE with:
+groupName: College Friends
+expenseTitle: dinner
+amount: 500
+paidBy: ME
+participants: ["ME", "Shiva", "Arun"]
+splitType: equal
 
 For Tamil/Tanglish, understand equivalent expressions.
+
 EXPENSE ANALYSIS:
 - Understand questions about previously recorded expenses.
 - Understand English, Tamil and Tanglish questions.
 - Use ANALYZE_EXPENSES for questions about existing expense records.
 - Never invent totals or financial information.
 - Identify the group name from the conversation.
-- If the group is missing, ask which group to analyse.
+- If group is missing, ask which group to analyse.
 - Use these analysisType values:
 
 TOTAL_SPENT: Total expenses in a group.
@@ -218,11 +238,13 @@ MEMBER_BALANCE: Net balances of group members.
 - Put a requested month in YYYY-MM format in analysisMonth.
 - Do not answer financial questions using guesses.
 - The backend will calculate the actual results.
+
 For CHAT, provide a helpful answer about SplitSmart.
 `
       }
     });
 
+    // PARSE GEMINI RESPONSE
     let aiResult;
 
     try {
@@ -246,23 +268,25 @@ For CHAT, provide a helpful answer about SplitSmart.
     }
 
     const intent = aiResult.intent;
-// ANALYSE EXISTING EXPENSES
-if (intent === "ANALYZE_EXPENSES") {
-  const result = await analyzeExpenses({
-    userId: req.userId,
-    groupName: aiResult.analysisGroupName,
-    analysisType: aiResult.analysisType,
-    analysisMember: aiResult.analysisMember,
-    analysisMonth: aiResult.analysisMonth
-  });
 
-  return res.status(200).json({
-    success: true,
-    action: "EXPENSE_ANALYSIS",
-    reply: result.reply,
-    analysis: result.analysis || null
-  });
-}
+    // ANALYSE EXISTING EXPENSES
+    if (intent === "ANALYZE_EXPENSES") {
+      const result = await analyzeExpenses({
+        userId: req.userId,
+        groupName: aiResult.analysisGroupName,
+        analysisType: aiResult.analysisType,
+        analysisMember: aiResult.analysisMember,
+        analysisMonth: aiResult.analysisMonth
+      });
+
+      return res.status(200).json({
+        success: true,
+        action: "EXPENSE_ANALYSIS",
+        reply: result.reply,
+        analysis: result.analysis || null
+      });
+    }
+
     // NORMAL CHAT
     if (intent === "CHAT") {
       return res.status(200).json({
@@ -363,7 +387,10 @@ if (intent === "ANALYZE_EXPENSES") {
 
       const uniqueMembers = [
         ...new Map(
-          allMembers.map((name) => [name.toLowerCase(), name])
+          allMembers.map((name) => [
+            normalizeName(name),
+            name.trim()
+          ])
         ).values()
       ];
 
@@ -404,7 +431,8 @@ if (intent === "ANALYZE_EXPENSES") {
       return res.status(200).json({
         success: true,
         action: "ASK_EXPENSE_DETAILS",
-        reply: aiResult.reply ||
+        reply:
+          aiResult.reply ||
           "Please tell me the missing expense details."
       });
     }
@@ -416,13 +444,6 @@ if (intent === "ANALYZE_EXPENSES") {
           ? aiResult.groupName.trim()
           : "";
 
-      const title =
-        typeof aiResult.expenseTitle === "string"
-          ? aiResult.expenseTitle.trim()
-          : "";
-
-      const amount = Number(aiResult.amount);
-
       if (!groupName) {
         return res.status(200).json({
           success: true,
@@ -431,22 +452,7 @@ if (intent === "ANALYZE_EXPENSES") {
         });
       }
 
-      if (!title) {
-        return res.status(200).json({
-          success: true,
-          action: "ASK_EXPENSE_DETAILS",
-          reply: "What was this expense for?"
-        });
-      }
-
-      if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
-        return res.status(200).json({
-          success: true,
-          action: "ASK_EXPENSE_DETAILS",
-          reply: "Please tell me a valid expense amount."
-        });
-      }
-
+      // FIND USER'S OWN GROUP
       const group = await Group.findOne({
         createdBy: req.userId,
         name: {
@@ -472,162 +478,94 @@ if (intent === "ANALYZE_EXPENSES") {
         });
       }
 
-      const resolveMember = (name) => {
-        if (typeof name !== "string") return null;
+      // RESOLVE CURRENT USER TO EXACT GROUP MEMBER NAME
+      const currentGroupUser = group.members.find(
+        (member) =>
+          normalizeName(member) === normalizeName(user.name)
+      );
 
-        const cleaned = name.trim();
+      // NORMALIZE AI PAYER
+      const resolvedPayer = isCurrentUserReference(aiResult.paidBy)
+        ? currentGroupUser || aiResult.paidBy
+        : aiResult.paidBy;
 
-        if (!cleaned) return null;
+      // NORMALIZE AI PARTICIPANTS
+      const resolvedParticipants = Array.isArray(aiResult.participants)
+        ? aiResult.participants.map((name) =>
+            isCurrentUserReference(name)
+              ? currentGroupUser || name
+              : name
+          )
+        : aiResult.participants;
 
-        if (
-          cleaned.toUpperCase() === "ME" ||
-          cleaned.toLowerCase() === "myself"
-        ) {
-          return group.members.find(
-            (member) => member.toLowerCase() === user.name.toLowerCase()
-          ) || null;
-        }
+      // SHARED EXPENSE VALIDATION
+      const validation = validateExpenseData({
+        title: aiResult.expenseTitle,
+        amount: aiResult.amount,
+        category: aiResult.category,
+        paidBy: resolvedPayer,
+        participants: resolvedParticipants,
+        splitType: aiResult.splitType,
+        shares: aiResult.shares,
+        date: aiResult.date,
+        group,
+        userName: user.name
+      });
 
-        return group.members.find(
-          (member) => member.toLowerCase() === cleaned.toLowerCase()
-        ) || null;
-      };
+      if (validation.error) {
+        logger.warn("AI expense validation failed", {
+          userId: String(req.userId),
+          groupName: group.name,
+          payer: aiResult.paidBy,
+          participants: aiResult.participants,
+          reason: validation.error
+        });
 
-      const paidBy = resolveMember(aiResult.paidBy);
-
-      if (!paidBy) {
         return res.status(200).json({
           success: true,
           action: "ASK_EXPENSE_DETAILS",
-          reply: "Who paid for this expense? Please use a member name from the group."
+          reply: `${validation.error}. Please provide the correct details.`
         });
       }
 
-      if (
-        !Array.isArray(aiResult.participants) ||
-        aiResult.participants.length === 0
-      ) {
-        return res.status(200).json({
-          success: true,
-          action: "ASK_EXPENSE_DETAILS",
-          reply: "Who should share this expense? Please tell me the member names."
-        });
-      }
-
-      const participants = [
-        ...new Set(aiResult.participants.map(resolveMember).filter(Boolean))
-      ];
-
-      if (participants.length !== aiResult.participants.length) {
-        return res.status(200).json({
-          success: true,
-          action: "ASK_EXPENSE_DETAILS",
-          reply: "Some names don't match the members in that group. Please tell me the correct member names."
-        });
-      }
-
-      if (!participants.includes(paidBy)) {
-        return res.status(200).json({
-          success: true,
-          action: "ASK_EXPENSE_DETAILS",
-          reply: `${paidBy} paid for this expense. Should ${paidBy} also be included in the people sharing it?`
-        });
-      }
-
-      const splitType = aiResult.splitType;
-
-      if (!["equal", "unequal"].includes(splitType)) {
-        return res.status(200).json({
-          success: true,
-          action: "ASK_EXPENSE_DETAILS",
-          reply: "Would you like to split this expense equally or enter custom amounts for each person?"
-        });
-      }
-
-      const roundedAmount = Math.round(amount * 100) / 100;
-      const shares = {};
-
-      if (splitType === "equal") {
-        const totalPaise = Math.round(roundedAmount * 100);
-        const basePaise = Math.floor(totalPaise / participants.length);
-        let remainingPaise = totalPaise - basePaise * participants.length;
-
-        participants.forEach((name) => {
-          const extraPaise = remainingPaise > 0 ? 1 : 0;
-
-          shares[name] = (basePaise + extraPaise) / 100;
-          remainingPaise -= extraPaise;
-        });
-      } else {
-        if (
-          !aiResult.shares ||
-          typeof aiResult.shares !== "object" ||
-          Array.isArray(aiResult.shares)
-        ) {
-          return res.status(200).json({
-            success: true,
-            action: "ASK_EXPENSE_DETAILS",
-            reply: "Please tell me how much each person should pay."
-          });
-        }
-
-        for (const name of participants) {
-          const suppliedShare = aiResult.shares[name];
-
-          if (
-            !Number.isFinite(Number(suppliedShare)) ||
-            Number(suppliedShare) < 0
-          ) {
-            return res.status(200).json({
-              success: true,
-              action: "ASK_EXPENSE_DETAILS",
-              reply: `Please provide a valid share amount for ${name}.`
-            });
-          }
-
-          shares[name] = Math.round(Number(suppliedShare) * 100) / 100;
-        }
-
-        const assignedPaise = Object.values(shares).reduce(
-          (total, share) => total + Math.round(share * 100),
-          0
-        );
-
-        if (assignedPaise !== Math.round(roundedAmount * 100)) {
-          return res.status(200).json({
-            success: true,
-            action: "ASK_EXPENSE_DETAILS",
-            reply: "The individual amounts must add up exactly to the total expense. Please provide the amounts again."
-          });
-        }
-      }
-
-      const expenseDate =
-        typeof aiResult.date === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(aiResult.date)
-          ? aiResult.date
-          : getToday();
-
-      const category =
-        typeof aiResult.category === "string" &&
-        aiResult.category.trim()
-          ? aiResult.category.trim().slice(0, 40)
-          : "Other";
-
+      // SAVE EXPENSE
       const expense = await Expense.create({
-        title: title.slice(0, 100),
-        amount: roundedAmount,
-        category,
+        ...validation.data,
         group: group._id,
         groupName: group.name,
-        paidBy,
-        participants,
-        splitType,
-        shares,
-        date: expenseDate,
         createdBy: req.userId
       });
 
+      // SAVE TO MONGODB AUDIT HISTORY
+      try {
+        await recordAudit({
+          action: "EXPENSE_CREATED",
+          userId: req.userId,
+          expenseId: expense._id,
+          groupId: group._id,
+          details: {
+            newExpense: {
+              title: expense.title,
+              amount: expense.amount,
+              category: expense.category,
+              groupName: expense.groupName,
+              paidBy: expense.paidBy,
+              participants: expense.participants,
+              splitType: expense.splitType,
+              shares: expense.shares || {},
+              date: expense.date
+            },
+            source: "AI_ASSISTANT"
+          }
+        });
+      } catch (auditError) {
+        logger.error("AI Expense Audit History Save Failed", {
+          message: auditError.message,
+          expenseId: String(expense._id)
+        });
+      }
+
+      // WINSTON AUDIT LOG
       auditLogger.info({
         action: "EXPENSE_CREATED",
         level: "info",
@@ -644,15 +582,17 @@ if (intent === "ANALYZE_EXPENSES") {
         action: "EXPENSE_CREATED",
         expense: formatExpense(expense),
         reply:
-          `Expense added successfully! ₹${roundedAmount.toFixed(2)} for "${title}" ` +
-          `in ${group.name}. Paid by ${paidBy}. ` +
-          `Split between ${participants.join(", ")}.`
+          `Expense added successfully! ₹${expense.amount.toFixed(2)} for "${expense.title}" ` +
+          `in ${group.name}. Paid by ${expense.paidBy}. ` +
+          `Split between ${expense.participants.join(", ")}.`
       });
     }
 
+    // DEFAULT RESPONSE
     return res.status(200).json({
       success: true,
-      reply: "I can help you create groups and add expenses. What would you like to do?"
+      reply:
+        "I can help you create groups and add expenses. What would you like to do?"
     });
 
   } catch (error) {

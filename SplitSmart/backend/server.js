@@ -9,7 +9,7 @@ const mongoose = require("mongoose");
 require("dotenv").config();
 
 const authRoutes = require("./routes/authRoutes");
-
+const auditRoutes = require("./routes/auditRoutes");
 const app = express();
 // Trust the single Nginx reverse proxy
 app.set("trust proxy", 1);
@@ -35,6 +35,7 @@ app.use("/api/groups", groupRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/settlements", settlementRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/audit", auditRoutes);
 const PORT = process.env.PORT || 5000;
 
 // Connect MongoDB

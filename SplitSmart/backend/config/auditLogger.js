@@ -1,5 +1,5 @@
+
 const winston = require("winston");
-const path = require("path");
 
 const auditLogger = winston.createLogger({
   level: "info",
@@ -12,9 +12,7 @@ const auditLogger = winston.createLogger({
   ),
 
   transports: [
-    new winston.transports.File({
-      filename: path.join(__dirname, "../logs/audit.log")
-    })
+    new winston.transports.Console()
   ]
 });
 

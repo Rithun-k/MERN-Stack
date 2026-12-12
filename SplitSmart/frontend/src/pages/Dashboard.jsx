@@ -11,6 +11,7 @@ import {
 import GroupDetails from "./GroupDetails";
 import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
+
 import SystemBanner from "../components/SystemBanner";
 import ExpenseCard from "../components/ExpenseCard";
 import GroupCard from "../components/GroupCard";
@@ -22,6 +23,7 @@ import Expenses from "./Expenses";
 import Settlements from "./Settlements";
 import Reports from "./Reports";
 import Settings from "./Settings";
+import AuditHistory from "./AuditHistory";
 
 // Backend API URL
 const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -708,6 +710,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             settlements={settlements}
           />
         );
+        case "Audit History":
+  return <AuditHistory />;
 
       case "Settings":
         return (

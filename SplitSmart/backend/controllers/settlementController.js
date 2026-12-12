@@ -27,7 +27,6 @@ exports.getMySettlements = async (req, res) => {
       count: formattedSettlements.length,
       settlements: formattedSettlements
     });
-
   } catch (error) {
     logger.error("Get Settlements Error:", {
       error: error.message
@@ -40,18 +39,11 @@ exports.getMySettlements = async (req, res) => {
   }
 };
 
-// CREATE SETTLEMENT - MARK PAYMENT AS PAID
+// CREATE SETTLEMENT
 exports.createSettlement = async (req, res) => {
   try {
-    const {
-      groupId,
-      from,
-      to,
-      amount,
-      date
-    } = req.body;
+    const { groupId, from, to, amount, date } = req.body;
 
-    // Validate required fields and their types
     if (
       typeof groupId !== "string" ||
       !groupId.trim() ||
@@ -69,18 +61,6 @@ exports.createSettlement = async (req, res) => {
       });
     }
 
-    const cleanFrom = from.trim();
-    const cleanTo = to.trim();
-
-    // Prevent same person as payer and receiver
-    if (cleanFrom === cleanTo) {
-      return res.status(400).json({
-        success: false,
-        message: "Payer and receiver cannot be the same person"
-      });
-    }
-
-    // Validate settlement amount
     const paymentAmount = Number(amount);
 
     if (
@@ -94,9 +74,25 @@ exports.createSettlement = async (req, res) => {
       });
     }
 
-    // Verify group belongs to logged-in user
+    // Validate optional date
+    const settlementDate =
+      date === undefined || date === null || date === ""
+        ? new Date().toISOString()
+        : date;
+
+    if (
+      typeof settlementDate !== "string" ||
+      Number.isNaN(Date.parse(settlementDate))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid settlement date"
+      });
+    }
+
+    // Verify group ownership
     const group = await Group.findOne({
-      _id: groupId,
+      _id: groupId.trim(),
       createdBy: req.userId
     });
 
@@ -107,32 +103,43 @@ exports.createSettlement = async (req, res) => {
       });
     }
 
-    // Verify both people belong to the group
-    if (
-      !group.members.includes(cleanFrom) ||
-      !group.members.includes(cleanTo)
-    ) {
+    // Resolve names using case-insensitive matching
+    const findMember = (name) =>
+      group.members.find(
+        (member) =>
+          member.toLowerCase() === name.trim().toLowerCase()
+      );
+
+    const cleanFrom = findMember(from);
+    const cleanTo = findMember(to);
+
+    if (!cleanFrom || !cleanTo) {
       return res.status(400).json({
         success: false,
         message: "Both people must belong to this group"
       });
     }
 
-    // Save settlement
+    if (cleanFrom === cleanTo) {
+      return res.status(400).json({
+        success: false,
+        message: "Payer and receiver cannot be the same person"
+      });
+    }
+
     const settlement = await Settlement.create({
       group: group._id,
       groupName: group.name,
       from: cleanFrom,
       to: cleanTo,
       amount: Math.round(paymentAmount * 100) / 100,
-      date: date || new Date().toISOString(),
+      date: settlementDate,
       createdBy: req.userId
     });
 
-    // Audit log
     auditLogger.info("Settlement recorded", {
       action: "SETTLEMENT_RECORDED",
-      userId: req.userId,
+      userId: String(req.userId),
       settlementId: settlement._id.toString(),
       groupId: group._id.toString()
     });
@@ -150,7 +157,6 @@ exports.createSettlement = async (req, res) => {
         date: settlement.date
       }
     });
-
   } catch (error) {
     logger.error("Create Settlement Error:", {
       error: error.message

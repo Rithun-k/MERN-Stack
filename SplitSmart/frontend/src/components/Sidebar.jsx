@@ -1,3 +1,4 @@
+
 import React from "react";
 import {
   LayoutDashboard,
@@ -5,6 +6,7 @@ import {
   Receipt,
   ArrowLeftRight,
   ChartNoAxesColumnIncreasing,
+  History,
   Settings,
   LogOut,
   X
@@ -22,7 +24,8 @@ function Sidebar({
     { name: "My Groups", icon: Users },
     { name: "Expenses", icon: Receipt },
     { name: "Settlements", icon: ArrowLeftRight },
-    { name: "Reports", icon: ChartNoAxesColumnIncreasing }
+    { name: "Reports", icon: ChartNoAxesColumnIncreasing },
+    { name: "Audit History", icon: History }
   ];
 
   const handleNavigation = (page) => {

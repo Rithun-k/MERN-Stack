@@ -1,8 +1,10 @@
-const logger = require("../config/logger");
 
-const auditLogger = require("../config/auditLogger");
+const logger = require("../config/logger");
+const { recordAudit } = require("../utils/auditLogger");
+
 const Expense = require("../models/Expense");
 const Group = require("../models/Group");
+const { validateExpenseData } = require("../utils/expenseValidator");
 
 // Format MongoDB expense for frontend
 const formatExpense = (expense) => ({
@@ -19,6 +21,31 @@ const formatExpense = (expense) => ({
   date: expense.date
 });
 
+// Keep a safe copy of expense details for audit history
+const getExpenseDetails = (expense) => ({
+  title: expense.title,
+  amount: expense.amount,
+  category: expense.category,
+  groupName: expense.groupName,
+  paidBy: expense.paidBy,
+  participants: expense.participants,
+  splitType: expense.splitType,
+  shares: expense.shares || {},
+  date: expense.date
+});
+
+// Save audit history without interrupting the expense operation
+const safelyRecordAudit = async (auditData) => {
+  try {
+    await recordAudit(auditData);
+  } catch (error) {
+    logger.error("Audit History Save Failed", {
+      action: auditData.action,
+      message: error.message
+    });
+  }
+};
+
 // Validate group ownership
 const getOwnedGroup = async (groupId, userId) => {
   return Group.findOne({
@@ -34,15 +61,17 @@ exports.getMyExpenses = async (req, res) => {
       createdBy: req.userId
     }).sort({ createdAt: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: expenses.length,
       expenses: expenses.map(formatExpense)
     });
   } catch (error) {
-    logger.error("Get Expenses Error:", { error: error.message });
+    logger.error("Get Expenses Error:", {
+      error: error.message
+    });
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Server error while fetching expenses"
     });
@@ -52,48 +81,12 @@ exports.getMyExpenses = async (req, res) => {
 // CREATE EXPENSE
 exports.createExpense = async (req, res) => {
   try {
-    const {
-      title,
-      amount,
-      category,
-      groupId,
-      paidBy,
-      participants,
-      splitType,
-      shares,
-      date
-    } = req.body;
+    const { groupId } = req.body;
 
-    if (!title || !title.trim()) {
+    if (!groupId) {
       return res.status(400).json({
         success: false,
-        message: "Expense name is required"
-      });
-    }
-
-    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Enter a valid expense amount"
-      });
-    }
-
-    if (
-      !groupId ||
-      !paidBy ||
-      !Array.isArray(participants) ||
-      participants.length === 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Group, payer and participants are required"
-      });
-    }
-
-    if (!participants.includes(paidBy)) {
-      return res.status(400).json({
-        success: false,
-        message: "Payer must be included in participants"
+        message: "Group is required"
       });
     }
 
@@ -106,47 +99,46 @@ exports.createExpense = async (req, res) => {
       });
     }
 
-    const validMembers = participants.every((name) =>
-      group.members.includes(name)
-    );
+    const validation = validateExpenseData({
+      ...req.body,
+      group
+    });
 
-    if (!validMembers || !group.members.includes(paidBy)) {
+    if (validation.error) {
       return res.status(400).json({
         success: false,
-        message: "Invalid group members"
+        message: validation.error
       });
     }
 
     const expense = await Expense.create({
-      title: title.trim(),
-      amount: Math.round(Number(amount) * 100) / 100,
-      category: category || "Food",
+      ...validation.data,
       group: group._id,
       groupName: group.name,
-      paidBy,
-      participants,
-      splitType: splitType || "equal",
-      shares: shares || {},
-      date,
       createdBy: req.userId
     });
 
-    auditLogger.info("Expense created", {
+    await safelyRecordAudit({
       action: "EXPENSE_CREATED",
       userId: req.userId,
-      expenseId: expense._id.toString(),
-      groupId: group._id.toString()
+      expenseId: expense._id,
+      groupId: group._id,
+      details: {
+        newExpense: getExpenseDetails(expense)
+      }
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Expense created successfully",
       expense: formatExpense(expense)
     });
   } catch (error) {
-    logger.error("Create Expense Error:", { error: error.message });
+    logger.error("Create Expense Error:", {
+      error: error.message
+    });
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Server error while creating expense"
     });
@@ -168,31 +160,12 @@ exports.updateExpense = async (req, res) => {
       });
     }
 
-    const {
-      title,
-      amount,
-      category,
-      groupId,
-      paidBy,
-      participants,
-      splitType,
-      shares,
-      date
-    } = req.body;
+    const { groupId } = req.body;
 
-    if (
-      !title?.trim() ||
-      !Number.isFinite(Number(amount)) ||
-      Number(amount) <= 0 ||
-      !groupId ||
-      !paidBy ||
-      !Array.isArray(participants) ||
-      participants.length === 0 ||
-      !participants.includes(paidBy)
-    ) {
+    if (!groupId) {
       return res.status(400).json({
         success: false,
-        message: "Invalid expense details"
+        message: "Group is required"
       });
     }
 
@@ -205,46 +178,49 @@ exports.updateExpense = async (req, res) => {
       });
     }
 
-    const validMembers = participants.every((name) =>
-      group.members.includes(name)
-    );
+    const validation = validateExpenseData({
+      ...req.body,
+      group
+    });
 
-    if (!validMembers || !group.members.includes(paidBy)) {
+    if (validation.error) {
       return res.status(400).json({
         success: false,
-        message: "Invalid group members"
+        message: validation.error
       });
     }
 
-    expense.title = title.trim();
-    expense.amount = Math.round(Number(amount) * 100) / 100;
-    expense.category = category || "Food";
-    expense.group = group._id;
-    expense.groupName = group.name;
-    expense.paidBy = paidBy;
-    expense.participants = participants;
-    expense.splitType = splitType || "equal";
-    expense.shares = shares || {};
-    expense.date = date;
+    const previousExpense = getExpenseDetails(expense);
+
+    Object.assign(expense, validation.data, {
+      group: group._id,
+      groupName: group.name
+    });
 
     await expense.save();
 
-    auditLogger.info("Expense updated", {
+    await safelyRecordAudit({
       action: "EXPENSE_UPDATED",
       userId: req.userId,
-      expenseId: expense._id.toString(),
-      groupId: group._id.toString()
+      expenseId: expense._id,
+      groupId: group._id,
+      details: {
+        previousExpense,
+        updatedExpense: getExpenseDetails(expense)
+      }
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Expense updated successfully",
       expense: formatExpense(expense)
     });
   } catch (error) {
-    logger.error("Update Expense Error:", { error: error.message });
+    logger.error("Update Expense Error:", {
+      error: error.message
+    });
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Server error while updating expense"
     });
@@ -254,7 +230,7 @@ exports.updateExpense = async (req, res) => {
 // DELETE EXPENSE
 exports.deleteExpense = async (req, res) => {
   try {
-    const expense = await Expense.findOneAndDelete({
+    const expense = await Expense.findOne({
       _id: req.params.id,
       createdBy: req.userId
     });
@@ -266,21 +242,35 @@ exports.deleteExpense = async (req, res) => {
       });
     }
 
-    auditLogger.info("Expense deleted", {
-      action: "EXPENSE_DELETED",
-      userId: req.userId,
-      expenseId: expense._id.toString(),
-      groupId: expense.group.toString()
+    const deletedExpense = getExpenseDetails(expense);
+    const expenseId = expense._id;
+    const groupId = expense.group;
+
+    await Expense.deleteOne({
+      _id: expenseId,
+      createdBy: req.userId
     });
 
-    res.status(200).json({
+    await safelyRecordAudit({
+      action: "EXPENSE_DELETED",
+      userId: req.userId,
+      expenseId,
+      groupId,
+      details: {
+        deletedExpense
+      }
+    });
+
+    return res.status(200).json({
       success: true,
       message: "Expense deleted successfully"
     });
   } catch (error) {
-    logger.error("Delete Expense Error:", { error: error.message });
+    logger.error("Delete Expense Error:", {
+      error: error.message
+    });
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Server error while deleting expense"
     });
