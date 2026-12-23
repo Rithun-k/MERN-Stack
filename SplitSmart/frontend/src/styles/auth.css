@@ -1,242 +1,493 @@
-/* ================================
-   SPLITSMART AUTHENTICATION
-================================ */
 
-.auth-page {
-  min-height: 100vh;
+/* =========================================
+   SPLITSMART AUTHENTICATION
+   OCEAN BLUE THEME
+========================================= */
+
+:root {
+  --auth-primary: #247ba0;
+  --auth-primary-dark: #173b57;
+  --auth-primary-light: #e8f4f8;
+  --auth-ocean: #173b57;
+  --auth-navy: #0b1f33;
+  --auth-text: #0b1f33;
+  --auth-muted: #708394;
+  --auth-border: #e4edf3;
+  --auth-white: #ffffff;
+}
+
+/* =========================================
+   MAIN SLIDING AUTHENTICATION LAYOUT
+========================================= */
+
+.ss-auth-stage {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: #ffffff;
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: #f4f8fb;
   font-family: inherit;
 }
 
-/* LEFT VISUAL SECTION */
+/* Background decoration */
 
-.auth-visual {
-  background: linear-gradient(145deg, #101b3d, #172d5b 65%, #244b91);
-  color: white;
-  padding: 42px 9%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 100vh;
-  position: relative;
-  overflow: hidden;
+.ss-auth-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(2px);
+  z-index: -1;
 }
 
-.auth-visual::before {
-  content: "";
-  position: absolute;
+.ss-auth-glow-one {
   width: 420px;
   height: 420px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 50%;
-  right: -170px;
-  bottom: -100px;
-  box-shadow: 0 0 0 55px rgba(255, 255, 255, 0.025),
-    0 0 0 110px rgba(255, 255, 255, 0.02);
+  top: -220px;
+  left: -160px;
+  background: rgba(112, 193, 212, 0.10);
 }
 
-.auth-brand,
-.mobile-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 23px;
-  font-weight: 750;
-  letter-spacing: -0.7px;
+.ss-auth-glow-two {
+  width: 380px;
+  height: 380px;
+  right: -180px;
+  bottom: -190px;
+  background: rgba(36, 123, 160, 0.08);
 }
 
-.brand-icon {
-  width: 45px;
-  height: 45px;
-  background: #426cf5;
-  border-radius: 13px;
+/* =========================================
+   FORM PANELS
+========================================= */
+
+.ss-auth-form {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  min-height: 100vh;
+  padding: 45px 5%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
-  box-shadow: 0 6px 20px rgba(45, 94, 240, 0.3);
+  background:
+    radial-gradient(circle at 10% 10%, rgba(112, 193, 212, 0.12), transparent 35%),
+    #f4f8fb;
+  z-index: 2;
+  transform: translateX(0);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
-.visual-content {
-  max-width: 540px;
-  position: relative;
+/* Remove the old two-column Login/Signup layout */
+
+.ss-auth-form .auth-page {
+  display: block;
+  width: 100%;
+  min-height: auto;
+  background: transparent;
+}
+
+.ss-auth-form .auth-visual {
+  display: none !important;
+}
+
+.ss-auth-form .auth-form-section {
+  width: 100%;
+  min-height: auto;
+  padding: 0;
+  background: transparent;
+}
+
+
+.ss-auth-form .auth-form-container {
+  width: 100%;
+  max-width: 445px;
+  padding: 38px 40px;
+  border: 1px solid rgba(210, 232, 248, 0.8);
+  border-radius: 23px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 18px 55px rgba(11, 31, 51, 0.08),
+    0 3px 12px rgba(11, 31, 51, 0.035);
+}
+
+.ss-auth-form .mobile-brand {
+  display: none;
+}
+
+/* Login panel */
+
+.ss-login-form {
+  transform: translateX(0);
+  pointer-events: auto;
+  z-index: 2;
+}
+
+/* Signup starts just outside the right edge of the form area. */
+.ss-signup-form {
+  transform: translateX(100%);
+  pointer-events: none;
   z-index: 1;
-  margin: 50px 0;
 }
 
-.visual-tag,
-.form-eyebrow {
+/* Login exits left while Signup enters from the right. */
+.ss-auth-stage.signup-mode .ss-login-form {
+  transform: translateX(-100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ss-auth-stage.signup-mode .ss-signup-form {
+  transform: translateX(0);
+  pointer-events: auto;
+  z-index: 2;
+}
+
+/* =========================================
+   PROMOTIONAL PANEL
+========================================= */
+
+.ss-promo-panel {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 100vh;
+  padding: 55px 8%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  color: white;
+  background: linear-gradient(140deg, #173b57, #247ba0);
+  z-index: 3;
+}
+
+/* Decorative circles */
+
+.ss-promo-decoration {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.ss-promo-circle-one {
+  width: 440px;
+  height: 440px;
+  right: -180px;
+  top: -150px;
+  box-shadow:
+    0 0 0 45px rgba(255, 255, 255, 0.035),
+    0 0 0 90px rgba(255, 255, 255, 0.025);
+}
+
+.ss-promo-circle-two {
+  width: 330px;
+  height: 330px;
+  left: -190px;
+  bottom: -180px;
+  box-shadow:
+    0 0 0 45px rgba(255, 255, 255, 0.035),
+    0 0 0 90px rgba(255, 255, 255, 0.02);
+}
+
+/* Grid decoration */
+
+.ss-promo-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.1;
+  background-image:
+    linear-gradient(
+      rgba(255, 255, 255, 0.2) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.2) 1px,
+      transparent 1px
+    );
+  background-size: 42px 42px;
+  mask-image: linear-gradient(
+    to bottom,
+    black,
+    transparent 90%
+  );
+}
+
+/* Promo inner content */
+
+.ss-promo-inner {
+  position: relative;
+  width: 100%;
+  max-width: 510px;
+  z-index: 2;
+}
+
+/* Brand */
+
+.ss-promo-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 80px;
+  color: white;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+}
+
+.ss-promo-brand img {
+  width: 49px;
+  height: 49px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+/* Promo content */
+
+.ss-promo-content {
+  position: absolute;
+  top: 125px;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(25px);
+  pointer-events: none;
+  transition:
+    opacity 0.45s ease,
+    transform 0.55s ease,
+    visibility 0.45s ease;
+}
+
+.ss-promo-content.active {
+  position: relative;
+  top: auto;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* Promo eyebrow */
+
+.ss-promo-eyebrow {
   display: inline-block;
+  margin-bottom: 22px;
+  color: #a7e2e3;
   font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 2px;
-  color: #8caaff;
-  margin-bottom: 20px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
 }
 
-.visual-content h1 {
-  font-size: clamp(38px, 4vw, 58px);
-  line-height: 1.15;
+/* Promo heading */
+
+.ss-promo-content h1 {
+  margin: 0 0 23px;
+  color: white;
+  font-size: clamp(38px, 4vw, 55px);
+  line-height: 1.13;
   letter-spacing: -2px;
-  margin: 0 0 22px;
-  color: #ffffff;
+  font-weight: 800;
 }
 
-.visual-content h1 span {
-  color: #86a8ff;
+.ss-promo-content h1 span {
+  color: #a7e2e3;
 }
 
-.visual-content > p {
-  color: #c1cce4;
-  font-size: 16px;
-  line-height: 1.8;
+/* Promo paragraph */
+
+.ss-promo-content > p {
   max-width: 440px;
-  margin-bottom: 38px;
+  margin: 0 0 38px;
+  color: #e5f2f7;
+  font-size: 15px;
+  line-height: 1.85;
 }
 
-.visual-features {
+/* Features */
+
+.ss-promo-features {
   display: flex;
   flex-direction: column;
   gap: 19px;
 }
 
-.visual-features > div {
+.ss-promo-features > div {
   display: flex;
   align-items: center;
-  gap: 15px;
-  color: #e3eaf9;
+  gap: 14px;
+  color: #f4f8fb;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 550;
 }
 
-.feature-icon {
-  width: 39px;
-  height: 39px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.1);
+.ss-feature-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #a8c0ff;
+  color: #e5f2f7;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
 }
 
-.visual-footer {
-  color: #a5b4d0;
-  font-size: 12px;
-  position: relative;
-  z-index: 1;
-}
+/* Promo bottom */
 
-/* RIGHT FORM SECTION */
-
-.auth-form-section {
+.ss-promo-bottom {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 45px 30px;
-  min-height: 100vh;
-  background: #ffffff;
+  gap: 13px;
+  margin-top: 55px;
+  color: #a7e2e3;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
 }
 
-.auth-form-container {
-  width: 100%;
-  max-width: 420px;
+.ss-promo-line {
+  width: 42px;
+  height: 2px;
+  border-radius: 5px;
+  background: #70c1d4;
 }
 
-.mobile-brand {
-  display: none;
-  color: #172443;
-  margin-bottom: 45px;
+/* Floating currency decorations */
+
+.ss-promo-currency {
+  position: absolute;
+  color: rgba(255, 255, 255, 0.11);
+  font-weight: 900;
+  pointer-events: none;
+  user-select: none;
 }
+
+.ss-currency-one {
+  top: 13%;
+  right: 12%;
+  font-size: 65px;
+  transform: rotate(13deg);
+}
+
+.ss-currency-two {
+  bottom: 13%;
+  right: 18%;
+  font-size: 75px;
+  transform: rotate(-15deg);
+}
+
+.ss-currency-three {
+  bottom: 38%;
+  left: 5%;
+  font-size: 40px;
+  transform: rotate(12deg);
+}
+
+/* =========================================
+   AUTH FORM TYPOGRAPHY
+========================================= */
 
 .auth-heading {
-  margin-bottom: 32px;
+  margin-bottom: 29px;
 }
 
-.auth-heading .form-eyebrow {
-  color: #426cf5;
+.form-eyebrow {
+  display: inline-block;
   margin-bottom: 12px;
+  color: var(--auth-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
 }
 
-.auth-heading h2,
-.auth-success h2 {
-  color: #172443;
-  font-size: 29px;
-  letter-spacing: -0.9px;
+.auth-heading h2 {
   margin: 0 0 10px;
+  color: var(--auth-text);
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -0.9px;
 }
 
-.auth-heading p,
-.auth-success > p {
-  color: #7b8498;
-  font-size: 14px;
-  line-height: 1.7;
+.auth-heading p {
   margin: 0;
+  color: var(--auth-muted);
+  font-size: 13px;
+  line-height: 1.75;
 }
+
+/* =========================================
+   FORM FIELDS
+========================================= */
 
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 21px;
+  gap: 19px;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .form-group label {
-  color: #29344c;
-  font-size: 13px;
-  font-weight: 650;
+  color: #29445c;
+  font-size: 12px;
+  font-weight: 700;
 }
+
+/* Input wrapper */
 
 .auth-input-wrapper {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 53px;
-  padding: 0 15px;
-  border: 1px solid #e2e7f0;
-  border-radius: 10px;
-  color: #929bb0;
-  background: #ffffff;
-  transition: 0.2s ease;
+  gap: 11px;
+  height: 51px;
+  padding: 0 14px;
+  color: #86a7bd;
+  border: 1px solid var(--auth-border);
+  border-radius: 11px;
+  background: #fafdff;
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
 }
 
 .auth-input-wrapper:focus-within {
-  border-color: #426cf5;
-  box-shadow: 0 0 0 3px rgba(66, 108, 245, 0.1);
+  border-color: var(--auth-primary);
+  background: white;
+  box-shadow: 0 0 0 4px rgba(36, 123, 160, 0.12);
 }
 
 .auth-input-wrapper input {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
   border: none;
   outline: none;
-  flex: 1;
-  min-width: 0;
   background: transparent;
-  color: #172443;
-  font-size: 14px;
+  color: var(--auth-text);
   font-family: inherit;
+  font-size: 13px;
 }
 
 .auth-input-wrapper input::placeholder {
-  color: #aab1c0;
+  color: #a7bac9;
 }
 
-.password-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: none;
-  color: #929bb0;
-  cursor: pointer;
-  padding: 4px;
-}
+/* Password controls */
 
 .password-label-row {
   display: flex;
@@ -244,221 +495,189 @@
   justify-content: space-between;
 }
 
-.text-link,
-.auth-switch button,
-.back-link {
-  border: none;
-  background: none;
-  color: #426cf5;
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.text-link:hover,
-.auth-switch button:hover {
-  color: #2449bd;
-  text-decoration: underline;
-}
-
-.remember-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #68738a;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.remember-row input {
-  accent-color: #426cf5;
-  width: 15px;
-  height: 15px;
-  cursor: pointer;
-}
-
-.auth-submit {
-  width: 100%;
-  min-height: 53px;
+.password-toggle {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  padding: 4px;
   border: none;
-  border-radius: 10px;
-  background: #426cf5;
-  color: white;
-  font-size: 14px;
+  background: transparent;
+  color: #86a7bd;
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  color: var(--auth-primary);
+}
+
+/* Links */
+
+.text-link,
+.auth-switch button,
+.back-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--auth-primary-dark);
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  font-family: inherit;
-  transition: 0.2s ease;
+  transition: color 0.2s ease;
 }
 
-.auth-submit:hover {
-  background: #3057dc;
-  transform: translateY(-1px);
-  box-shadow: 0 7px 18px rgba(66, 108, 245, 0.2);
+.text-link:hover,
+.auth-switch button:hover,
+.back-link:hover {
+  color: #173b57;
+  text-decoration: underline;
 }
+
+/* =========================================
+   SUBMIT BUTTON
+========================================= */
+
+.auth-submit {
+  width: 100%;
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  margin-top: 3px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 11px;
+  background: linear-gradient(140deg, #173b57, #247ba0);
+  color: white;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 7px 18px rgba(36, 123, 160, 0.18);
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
+}
+
+.auth-submit:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: linear-gradient(140deg, #0b1f33, #173b57);
+  box-shadow: 0 11px 24px rgba(36, 123, 160, 0.24);
+}
+
+.auth-submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+}
+
+.auth-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   LOGIN / SIGNUP SWITCH
+========================================= */
 
 .auth-switch {
-  margin-top: 27px;
+  margin-top: 23px;
+  color: var(--auth-muted);
   text-align: center;
-  color: #7b8498;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .auth-switch button {
   margin-left: 5px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
+/* Security note */
+
 .auth-security {
-  margin-top: 42px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #9aa3b4;
-  font-size: 12px;
+  margin-top: 30px;
+  color: #91a8ba;
+  font-size: 11px;
 }
 
 .auth-security svg {
-  color: #426cf5;
+  color: var(--auth-primary);
 }
+
+/* =========================================
+   ERROR AND SUCCESS
+========================================= */
 
 .auth-error {
-  color: #c43b4d;
-  background: #fff0f1;
-  border: 1px solid #ffd9dc;
-  border-radius: 8px;
   padding: 11px 13px;
-  font-size: 13px;
-}
-
-.terms-row {
-  align-items: flex-start;
-}
-
-.back-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 35px;
-  padding: 0;
-  font-size: 13px;
+  border: 1px solid #ffd4d9;
+  border-radius: 9px;
+  background: #fff2f3;
+  color: #c43b4d;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .auth-success {
   text-align: center;
 }
 
+.auth-success h2 {
+  margin-bottom: 12px;
+  color: var(--auth-text);
+}
+
+.auth-success > p {
+  color: var(--auth-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.auth-success strong {
+  color: var(--auth-text);
+}
+
 .success-icon {
   width: 68px;
   height: 68px;
-  border-radius: 50%;
-  background: #eaf8f0;
-  color: #21965a;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 25px;
-}
-
-.auth-success h2 {
-  margin-bottom: 12px;
-}
-
-.auth-success strong {
-  color: #29344c;
+  border-radius: 50%;
+  background: #e8f4f8;
+  color: #247ba0;
 }
 
 .reset-note {
   margin: 18px 0 25px !important;
+  color: var(--auth-muted) !important;
   font-size: 12px !important;
-  color: #929bb0 !important;
 }
 
-/* RESPONSIVE DESIGN */
-
-@media (max-width: 900px) {
-  .auth-page {
-    grid-template-columns: 0.85fr 1.15fr;
-  }
-
-  .auth-visual {
-    padding: 35px 7%;
-  }
-
-  .visual-content h1 {
-    font-size: 40px;
-  }
-}
-
-@media (max-width: 700px) {
-  .auth-page {
-    grid-template-columns: 1fr;
-  }
-
-  .auth-visual {
-    display: none;
-  }
-
-  .auth-form-section {
-    min-height: 100vh;
-    padding: 35px 24px;
-  }
-
-  .mobile-brand {
-    display: flex;
-    margin-bottom: 55px;
-  }
-
-  .auth-form-container {
-    max-width: 460px;
-  }
-
-  .auth-heading h2 {
-    font-size: 26px;
-  }
-
-  .auth-security {
-    margin-top: 35px;
-  }
-}
-
-@media (max-width: 380px) {
-  .auth-form-section {
-    padding: 25px 17px;
-  }
-
-  .auth-heading h2 {
-    font-size: 23px;
-  }
-
-  .mobile-brand {
-    margin-bottom: 40px;
-  }
-}
-
-/* TERMS AND CONDITIONS */
+/* =========================================
+   TERMS AND CONDITIONS
+========================================= */
 
 .terms-row {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 4px 0 10px;
-  font-size: 13px;
-  color: var(--text-muted);
+  margin: 4px 0 8px;
+  color: #60798e;
+  font-size: 12px;
 }
 
 .terms-row input {
   width: 16px;
   height: 16px;
-  accent-color: var(--primary);
-  cursor: pointer;
   flex-shrink: 0;
+  accent-color: var(--auth-primary);
+  cursor: pointer;
 }
 
 .terms-row label {
@@ -467,27 +686,33 @@
 
 .terms-link {
   display: inline;
-  background: none;
-  color: var(--primary);
-  font-weight: 700;
   padding: 0;
+  border: none;
+  background: none;
+  color: var(--auth-primary-dark);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 750;
+  cursor: pointer;
 }
 
 .terms-link:hover {
-  color: var(--primary-dark);
+  color: var(--auth-ocean);
   text-decoration: underline;
 }
+
+/* Terms overlay */
 
 .terms-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9999;
-  background: rgba(15, 23, 42, 0.58);
-  backdrop-filter: blur(5px);
+  z-index: 99999;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  background: rgba(3, 35, 59, 0.6);
+  backdrop-filter: blur(6px);
   animation: termsFadeIn 0.25s ease;
 }
 
@@ -495,12 +720,13 @@
   width: 100%;
   max-width: 580px;
   max-height: 85vh;
-  background: #fff;
-  border-radius: 18px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border: 1px solid #dcecf8;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 24px 70px rgba(0, 35, 65, 0.25);
   animation: termsSlideUp 0.3s ease;
 }
 
@@ -509,46 +735,48 @@
   align-items: center;
   gap: 13px;
   padding: 22px 24px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #e6f0f7;
 }
 
 .terms-heading-icon {
   width: 43px;
   height: 43px;
-  border-radius: 12px;
-  background: var(--primary-light);
-  color: var(--primary);
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 12px;
+  background: #e8f4f8;
+  color: var(--auth-primary);
 }
 
 .terms-header h2 {
+  color: var(--auth-text);
   font-size: 18px;
-  color: var(--text-dark);
 }
 
 .terms-header p {
-  font-size: 12px;
-  color: var(--text-muted);
   margin-top: 3px;
+  color: var(--auth-muted);
+  font-size: 12px;
 }
 
 .terms-close {
-  margin-left: auto;
   width: 35px;
   height: 35px;
-  border-radius: 9px;
-  background: var(--surface-soft);
-  color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
+  margin-left: auto;
+  border: none;
+  border-radius: 9px;
+  background: #f4f8fb;
+  color: #60798e;
+  cursor: pointer;
 }
 
 .terms-close:hover {
-  background: var(--danger-light);
-  color: var(--danger);
+  background: #e8f4f8;
+  color: var(--auth-ocean);
 }
 
 .terms-content {
@@ -559,11 +787,11 @@
 .terms-intro {
   display: flex;
   gap: 12px;
-  padding: 14px;
-  background: var(--primary-light);
-  color: var(--primary);
-  border-radius: 11px;
   margin-bottom: 22px;
+  padding: 14px;
+  border-radius: 11px;
+  background: #e8f4f8;
+  color: var(--auth-ocean);
   font-size: 13px;
 }
 
@@ -572,22 +800,22 @@
 }
 
 .terms-content h3 {
-  font-size: 14px;
-  color: var(--text-dark);
   margin-bottom: 6px;
+  color: var(--auth-text);
+  font-size: 14px;
 }
 
 .terms-content section p {
+  color: #71869a;
   font-size: 13px;
   line-height: 1.7;
-  color: var(--text-muted);
 }
 
 .terms-note {
   padding: 12px;
-  background: var(--surface-soft);
   border-radius: 9px;
-  color: var(--text-muted);
+  background: #f0f7fc;
+  color: #71869a;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -597,8 +825,8 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 17px 24px;
-  border-top: 1px solid var(--border);
-  background: #fff;
+  border-top: 1px solid #e6f0f7;
+  background: white;
 }
 
 .terms-cancel-btn,
@@ -608,35 +836,59 @@
   justify-content: center;
   gap: 7px;
   padding: 11px 17px;
+  border: none;
   border-radius: 9px;
+  font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
-  transition: all 0.25s ease;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.22s ease;
 }
 
 .terms-cancel-btn {
-  background: var(--surface-soft);
-  color: var(--text-dark);
+  background: #f4f8fb;
+  color: #35536b;
 }
 
 .terms-cancel-btn:hover {
-  background: var(--border);
+  background: #e4edf3;
 }
 
 .terms-accept-btn {
-  background: var(--primary);
+  background: var(--auth-primary);
   color: white;
 }
 
 .terms-accept-btn:hover {
-  background: var(--primary-dark);
+  background: var(--auth-primary-dark);
   transform: translateY(-2px);
-  box-shadow: 0 5px 14px rgba(79, 70, 229, 0.2);
+  box-shadow: 0 5px 14px rgba(36, 123, 160, 0.2);
 }
 
+/* =========================================
+   FORGOT PASSWORD SUPPORT
+========================================= */
+
+.back-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-size: 12px;
+}
+
+/* =========================================
+   TERMS ANIMATIONS
+========================================= */
+
 @keyframes termsFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes termsSlideUp {
@@ -644,13 +896,448 @@
     opacity: 0;
     transform: translateY(18px) scale(0.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
-@media (max-width: 600px) {
+/* =========================================
+   HOME → LOGIN: RUPEE NOTE ANIMATION
+========================================= */
+
+.money-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #0b1f33;
+}
+
+.transition-money-note {
+  position: absolute;
+  top: 50%;
+  left: -250px;
+  width: 240px;
+  height: 135px;
+  perspective: 700px;
+  animation: noteFly 1.2s linear forwards;
+}
+
+.note-paper {
+  width: 100%;
+  height: 100%;
+  padding: 9px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 12px;
+  background: linear-gradient(
+    120deg,
+    #c4efd2,
+    #78c99a,
+    #31966d
+  );
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.25),
+    inset 0 0 20px rgba(255, 255, 255, 0.3);
+  transform-origin: center;
+  animation: paperFlex 0.4s ease-in-out infinite alternate;
+}
+
+.note-border {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(7, 91, 64, 0.4);
+  border-radius: 8px;
+  color: #075b40;
+}
+
+.note-top,
+.note-bottom {
+  position: absolute;
+  right: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+}
+
+.note-top {
+  top: 8px;
+  font-size: 11px;
+}
+
+.note-top span:first-child {
+  font-size: 25px;
+}
+
+.note-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 62px;
+  font-weight: 900;
+  opacity: 0.8;
+}
+
+.note-bottom {
+  bottom: 8px;
+  font-size: 8px;
+  letter-spacing: 1.5px;
+}
+
+.note-bottom span:last-child {
+  font-size: 20px;
+}
+
+@keyframes paperFlex {
+  0% {
+    transform: rotateY(-18deg) rotateX(10deg) rotateZ(-5deg);
+    border-radius: 8px 15px 7px 13px;
+  }
+
+  50% {
+    transform: rotateY(20deg) rotateX(-12deg) rotateZ(5deg);
+    border-radius: 15px 7px 13px 8px;
+  }
+
+  100% {
+    transform: rotateY(-15deg) rotateX(12deg) rotateZ(-4deg);
+    border-radius: 7px 14px 8px 15px;
+  }
+}
+
+@keyframes noteFly {
+  0% {
+    left: -250px;
+    top: 50%;
+    transform: translateY(-50%) scale(0.7);
+    opacity: 0;
+  }
+
+  25% {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+
+  100% {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(18);
+    opacity: 1;
+  }
+}
+
+/* =========================================
+   HOME → SIGNUP: WALLET ANIMATION
+========================================= */
+
+.wallet-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #173c43, #071b2c 75%);
+}
+
+.welcome-wallet {
+  position: relative;
+  width: 210px;
+  height: 145px;
+  transform-origin: center;
+  animation: walletWelcome 1.5s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+
+.welcome-wallet-body {
+  position: absolute;
+  inset: 25px 0 0;
+  overflow: hidden;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #263b61, #142542, #0b1830);
+  border: 2px solid #c6a45b;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.4),
+    inset 0 2px 12px rgba(255, 255, 255, 0.12);
+}
+
+.welcome-wallet-logo {
+  position: absolute;
+  top: 12px;
+  left: 15px;
+  color: #e5c77f;
+  font-size: 38px;
+  font-weight: 900;
+  opacity: 0.9;
+}
+
+.welcome-wallet-line {
+  position: absolute;
+  top: 28px;
+  right: 18px;
+  width: 65px;
+  height: 5px;
+  border-radius: 10px;
+  background: rgba(229, 199, 127, 0.55);
+}
+
+.welcome-wallet-line.short {
+  top: 42px;
+  width: 42px;
+}
+
+.welcome-wallet-pocket {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 65px;
+  height: 42px;
+  border-top: 1px solid rgba(229, 199, 127, 0.4);
+  border-left: 1px solid rgba(229, 199, 127, 0.4);
+  border-radius: 12px 0 0 0;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.welcome-wallet-flap {
+  position: absolute;
+  top: 20px;
+  left: 0;
+  z-index: 3;
+  width: 100%;
+  height: 55px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #f0d99d;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #d9bd78, #a9823d, #80602d);
+  color: #17243c;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  transform-origin: top center;
+  animation: walletOpen 0.65s ease-in-out 0.25s forwards;
+}
+
+.welcome-wallet-card {
+  position: absolute;
+  top: 35px;
+  left: 50%;
+  z-index: 2;
+  width: 115px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #c6a45b;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #fff7df, #e8d39c);
+  color: #263b61;
+  font-size: 38px;
+  font-weight: 900;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+  transform: translateX(-50%) translateY(30px);
+  opacity: 0;
+  animation: walletCardRise 0.55s ease-out 0.55s forwards;
+}
+
+.wallet-welcome-text {
+  position: absolute;
+  top: 165px;
+  width: 100%;
+  color: white;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  opacity: 0;
+  animation: walletTextAppear 0.35s ease 0.65s forwards;
+}
+
+@keyframes walletOpen {
+  0% {
+    transform: rotateX(0deg);
+  }
+
+  100% {
+    transform: rotateX(-155deg);
+  }
+}
+
+@keyframes walletCardRise {
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-25px);
+  }
+}
+
+@keyframes walletTextAppear {
+  to {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes walletWelcome {
+  0% {
+    opacity: 0;
+    transform: translateY(35px) scale(0.65);
+  }
+
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  62% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(0) scale(18);
+  }
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1000px) {
+  .ss-auth-form {
+    padding: 35px 4%;
+  }
+
+  .ss-auth-form .auth-form-container {
+    padding: 32px 27px;
+  }
+
+  .ss-promo-panel {
+    padding: 45px 7%;
+  }
+
+  .ss-promo-content h1 {
+    font-size: 42px;
+  }
+
+  .ss-promo-brand {
+    margin-bottom: 65px;
+  }
+}
+
+@media (max-width: 760px) {
+  .ss-auth-stage {
+    display: block;
+    min-height: 100vh;
+    background: #f4f8fb;
+  }
+
+  .ss-auth-form {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-height: 100vh;
+    padding: 28px 18px;
+    background:
+      radial-gradient(
+        circle at top right,
+        rgba(112, 193, 212, 0.14),
+        transparent 40%
+      ),
+      #f4f8fb;
+  }
+
+  .ss-auth-form .auth-form-container {
+    max-width: 460px;
+    padding: 32px 25px;
+    border-radius: 19px;
+  }
+
+  .ss-promo-panel {
+    display: none;
+  }
+
+  .ss-auth-form .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 30px;
+    color: var(--auth-ocean);
+    font-size: 21px;
+    font-weight: 800;
+  }
+
+  .ss-auth-form .mobile-brand .brand-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--auth-primary);
+    color: white;
+  }
+
+  .auth-heading h2 {
+    font-size: 26px;
+  }
+
+  .auth-security {
+    margin-top: 25px;
+  }
+
+  .ss-login-form {
+    transform: translateX(0);
+  }
+
+  .ss-signup-form {
+    transform: translateX(100%);
+  }
+
+  .ss-auth-stage.signup-mode .ss-login-form {
+    transform: translateX(-100%);
+  }
+}
+
+@media (max-width: 420px) {
+  .ss-auth-form {
+    padding: 18px 12px;
+  }
+
+  .ss-auth-form .auth-form-container {
+    padding: 27px 19px;
+  }
+
+  .auth-heading h2 {
+    font-size: 23px;
+  }
+
+  .auth-form {
+    gap: 16px;
+  }
+
+  .auth-input-wrapper {
+    height: 49px;
+  }
+
+  .auth-submit {
+    min-height: 49px;
+  }
+
+  .auth-security {
+    font-size: 10px;
+  }
+
   .terms-overlay {
     padding: 12px;
   }
@@ -668,4 +1355,131 @@
   .terms-footer {
     padding: 13px 17px;
   }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-auth-form,
+  .ss-promo-content,
+  .auth-submit,
+  .transition-money-note,
+  .note-paper,
+  .welcome-wallet,
+  .welcome-wallet-flap,
+  .welcome-wallet-card,
+  .wallet-welcome-text {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* =========================================
+   CODEPEN-STYLE HORIZONTAL AUTH TRANSITION
+   Keeps the existing SplitSmart colors,
+   form styling, and Home transition effects.
+========================================= */
+
+/* The blue promotional panel slides across the screen. */
+.ss-promo-panel {
+  transition: transform 0.65s cubic-bezier(0.65, 0, 0.35, 1);
+  will-change: transform;
+}
+
+/* Signup mode: move the blue panel from right to left. */
+.ss-auth-stage.signup-mode .ss-promo-panel {
+  transform: translateX(-100%);
+}
+
+/* Keep the promotional panel in its normal position on mobile,
+   where it is hidden and only the forms slide. */
+@media (max-width: 760px) {
+  .ss-promo-panel {
+    transform: none;
+    transition: none;
+  }
+
+  .ss-auth-stage.signup-mode .ss-promo-panel {
+    transform: none;
+  }
+}
+/* =========================================
+   FIX: SIGNUP FORM POSITION
+========================================= */
+
+/* Keep Login form on the left side */
+.ss-login-form {
+  left: 0;
+}
+
+/* Keep Signup form on the right side */
+.ss-signup-form {
+  left: 55%;
+  transform: translateX(100%);
+  pointer-events: none;
+}
+
+/* When Signup is selected */
+.ss-auth-stage.signup-mode .ss-signup-form {
+  left: 55%;
+  transform: translateX(0);
+  pointer-events: auto;
+  z-index: 4;
+}
+
+/* Login moves out of view */
+.ss-auth-stage.signup-mode .ss-login-form {
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+/* Mobile layout */
+@media (max-width: 760px) {
+  .ss-signup-form {
+    left: 0;
+    transform: translateX(100%);
+  }
+
+  .ss-auth-stage.signup-mode .ss-signup-form {
+    left: 0;
+    transform: translateX(0);
+  }
+}
+/* Compact signup card */
+.auth-form-container {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+.auth-form {
+  gap: 12px;
+}
+.back-home-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  margin-bottom: 4px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.back-home-button:hover {
+  color: #2563eb;
+  transform: translateX(-3px);
+}
+
+.back-home-button svg {
+  transition: transform 0.25s ease;
+}
+
+.back-home-button:hover svg {
+  transform: translateX(-3px);
 }

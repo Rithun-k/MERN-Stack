@@ -1,14 +1,12 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
-
-import Login from "./pages/auth/Login";
-import Signup from "./pages/auth/Signup";
+import AuthLayout from "./pages/auth/AuthLayout";
 import ForgotPassword from "./pages/auth/ForgotPassword";
-
 import LogoutModal from "./components/LogoutModal";
+import LogoIntro from "./components/LogoIntro";
 
 import "./styles/global.css";
 import "./styles/components.css";
@@ -18,7 +16,8 @@ import "./styles/extra-pages.css";
 import "./styles/logout-modal.css";
 import "./styles/home.css";
 
-// Production backend URL from Vercel environment variables
+import "./styles/logo-intro.css";
+
 const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 function App() {
@@ -27,7 +26,11 @@ function App() {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
-  // Restore login session when the app opens
+  // Home-to-auth transition
+  const [transitionType, setTransitionType] = useState(null);
+  const transitionTimer = useRef(null);
+  const [showLogoIntro, setShowLogoIntro] = useState(false);
+
   useEffect(() => {
     const verifyUser = async () => {
       const token = localStorage.getItem("splitSmartToken");
@@ -52,7 +55,7 @@ function App() {
             id: data.user._id,
             name: data.user.name,
             email: data.user.email,
-            token: token,
+            token,
           };
 
           setUser(userData);
@@ -60,6 +63,7 @@ function App() {
             "splitSmartUser",
             JSON.stringify(userData)
           );
+
           setCurrentPage("dashboard");
         } else if (response.status === 401) {
           localStorage.removeItem("splitSmartToken");
@@ -73,11 +77,56 @@ function App() {
     };
 
     verifyUser();
+
+    return () => {
+      if (transitionTimer.current) {
+        clearTimeout(transitionTimer.current);
+      }
+    };
   }, []);
+  useEffect(() => {
+  if (isCheckingAuth || currentPage !== "home") return;
 
-  // Login
+  const alreadyPlayed = sessionStorage.getItem(
+    "splitSmartIntroPlayed"
+  );
+
+  if (!alreadyPlayed) {
+    sessionStorage.setItem("splitSmartIntroPlayed", "true");
+    setShowLogoIntro(true);
+  }
+}, [isCheckingAuth, currentPage]);
+
+  // Navigate from Home to Login or Signup with separate animations
+  const handleNavigate = (page) => {
+    if (
+      currentPage === "home" &&
+      !transitionType &&
+      (page === "login" || page === "signup")
+    ) {
+      setTransitionType(
+        page === "login" ? "money" : "wallet"
+      );
+
+      const duration = page === "login" ? 1200 : 1500;
+
+      transitionTimer.current = setTimeout(() => {
+        setCurrentPage(page);
+        setTransitionType(null);
+        transitionTimer.current = null;
+      }, duration);
+
+      return;
+    }
+
+    setCurrentPage(page);
+  };
+
   const handleLogin = (userData) => {
-    localStorage.setItem("splitSmartUser", JSON.stringify(userData));
+    localStorage.setItem(
+      "splitSmartUser",
+      JSON.stringify(userData)
+    );
 
     if (userData.token) {
       localStorage.setItem("splitSmartToken", userData.token);
@@ -87,9 +136,11 @@ function App() {
     setCurrentPage("dashboard");
   };
 
-  // Signup
   const handleSignup = (userData) => {
-    localStorage.setItem("splitSmartUser", JSON.stringify(userData));
+    localStorage.setItem(
+      "splitSmartUser",
+      JSON.stringify(userData)
+    );
 
     if (userData.token) {
       localStorage.setItem("splitSmartToken", userData.token);
@@ -99,12 +150,10 @@ function App() {
     setCurrentPage("dashboard");
   };
 
-  // Open logout confirmation
   const handleLogout = () => {
     setShowLogoutModal(true);
   };
 
-  // Confirm logout
   const confirmLogout = () => {
     setShowLogoutModal(false);
 
@@ -115,12 +164,10 @@ function App() {
     setCurrentPage("home");
   };
 
-  // Cancel logout
   const cancelLogout = () => {
     setShowLogoutModal(false);
   };
 
-  // Show loading screen while checking the saved token
   if (isCheckingAuth) {
     return (
       <div
@@ -140,57 +187,103 @@ function App() {
     );
   }
 
-  // Home Page
-  if (currentPage === "home") {
-    return <Home onNavigate={setCurrentPage} />;
-  }
-
-  // Dashboard
-  if (currentPage === "dashboard") {
-    return (
-      <>
-        <Dashboard
-          user={user}
-          onLogout={handleLogout}
-          onUserUpdate={(updatedUser) => {
-            setUser(updatedUser);
-            localStorage.setItem(
-              "splitSmartUser",
-              JSON.stringify(updatedUser)
-            );
-          }}
-        />
-
-        <LogoutModal
-          isOpen={showLogoutModal}
-          onCancel={cancelLogout}
-          onConfirm={confirmLogout}
-        />
-      </>
-    );
-  }
-
-  // Signup
-  if (currentPage === "signup") {
-    return (
-      <Signup
-        onSignup={handleSignup}
-        onNavigate={setCurrentPage}
-      />
-    );
-  }
-
-  // Forgot Password
-  if (currentPage === "forgot") {
-    return <ForgotPassword onNavigate={setCurrentPage} />;
-  }
-
-  // Login
   return (
-    <Login
-      onLogin={handleLogin}
-      onNavigate={setCurrentPage}
-    />
+    <>
+     
+      {currentPage === "home" && (
+  <Home onNavigate={handleNavigate} />
+)}
+
+{currentPage === "home" && showLogoIntro && (
+  <LogoIntro
+    onComplete={() => setShowLogoIntro(false)}
+  />
+)}
+
+      {currentPage === "dashboard" && (
+        <>
+          <Dashboard
+            user={user}
+            onLogout={handleLogout}
+            onUserUpdate={(updatedUser) => {
+              setUser(updatedUser);
+
+              localStorage.setItem(
+                "splitSmartUser",
+                JSON.stringify(updatedUser)
+              );
+            }}
+          />
+
+          <LogoutModal
+            isOpen={showLogoutModal}
+            onCancel={cancelLogout}
+            onConfirm={confirmLogout}
+          />
+        </>
+      )}
+
+      {(currentPage === "login" || currentPage === "signup") && (
+        <AuthLayout
+         key={currentPage}
+          initialMode={currentPage}
+          onLogin={handleLogin}
+          onSignup={handleSignup}
+          onNavigate={handleNavigate}
+        />
+      )}
+
+      {currentPage === "forgot" && (
+        <ForgotPassword onNavigate={handleNavigate} />
+      )}
+
+      {/* HOME → LOGIN: RUPEE NOTE ANIMATION */}
+      {transitionType === "money" && (
+        <div className="money-transition-overlay">
+          <div className="transition-money-note">
+            <div className="note-paper">
+              <div className="note-border">
+                <div className="note-top">
+                  <span>₹</span>
+                  <span>RESERVE BANK OF INDIA</span>
+                </div>
+
+                <div className="note-center">₹</div>
+
+                <div className="note-bottom">
+                  <span> SPLITSMART </span>
+                  <span>₹</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HOME → SIGNUP: WALLET OPENING ANIMATION */}
+      {transitionType === "wallet" && (
+        <div className="wallet-transition-overlay">
+          <div className="welcome-wallet">
+            <div className="welcome-wallet-body">
+              <div className="welcome-wallet-logo">₹</div>
+              <div className="welcome-wallet-line" />
+              <div className="welcome-wallet-line short" />
+              <div className="welcome-wallet-pocket" />
+            </div>
+
+            <div className="welcome-wallet-card">₹</div>
+
+            <div className="welcome-wallet-flap">
+              SPLITSMART
+            </div>
+
+            <div className="wallet-welcome-text">
+              YOUR JOURNEY STARTS HERE
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

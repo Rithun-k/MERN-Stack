@@ -11,7 +11,7 @@ import {
   X,
   FileText,
   ShieldCheck,
-  CheckCircle,
+  CheckCircle,ArrowLeft,
 } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -208,6 +208,26 @@ function Signup({ onSignup, onNavigate }) {
 
       <section className="auth-form-section">
         <div className="auth-form-container">
+          <button className="back-home-button"
+  type="button"
+  onClick={() => onNavigate("home")}
+  style={{
+  display: "flex",
+  alignItems: "center",
+  gap: "5px",
+  background: "transparent",
+  border: "none",
+  padding: "4px 0",
+  marginBottom: "4px",
+  color: "#64748b",
+  fontSize: "12px",
+  fontWeight: 500,
+  cursor: "pointer",
+}}
+>
+  <ArrowLeft size={10} />
+  Back to Home
+</button>
           <div className="mobile-brand">
             <div className="brand-icon">
               <Wallet size={23} />

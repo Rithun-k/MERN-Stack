@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Users,
   ChartNoAxesCombined,
+  ArrowLeft,
 } from "lucide-react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -144,6 +145,26 @@ function Login({ onLogin, onNavigate }) {
 
       <section className="auth-form-section">
         <div className="auth-form-container">
+          <button className="back-home-button"
+  type="button"
+  onClick={() => onNavigate("home")}
+  style={{
+  display: "flex",
+  alignItems: "center",
+  gap: "5px",
+  background: "transparent",
+  border: "none",
+  padding: "4px 0",
+  marginBottom: "16px",
+  color: "#64748b",
+  fontSize: "12px",
+  fontWeight: 500,
+  cursor: "pointer",
+}}
+>
+  <ArrowLeft size={10} />
+  Back to Home
+</button>
           <div className="mobile-brand">
             <div className="brand-icon">
               <Wallet size={23} />

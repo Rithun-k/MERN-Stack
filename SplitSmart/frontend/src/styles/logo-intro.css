@@ -1,0 +1,184 @@
+
+.logo-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  overflow: hidden;
+  background-color: #e2e1e4;
+
+  transition: background-color 1.2s ease-in-out;
+}
+
+.logo-intro-reveal,
+.logo-intro-form,
+.logo-intro-moving {
+  background-color: rgba(226, 225, 228, 0);
+  pointer-events: none;
+}
+
+/* Original liquid glass video */
+.logo-intro-video {
+  width: min(150vw, 775px);
+  max-height: 85vh;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  clip-path: inset(0.5cm);
+  opacity: 1;
+  transition: opacity 0.85s ease-in-out;
+}
+
+/* Remove original video immediately */
+.logo-intro-video-hide {
+  display: none !important;
+}
+
+/* Reveal the white Home page */
+.logo-intro-reveal,
+.logo-intro-form,
+.logo-intro-moving {
+  background-color: transparent;
+  pointer-events: none;
+}
+
+/* Extracted liquid glass logo */
+.logo-intro-icon {
+  position: fixed;
+
+  left: calc(50% - 110px);
+  top: calc(50% - 110px);
+
+  width: 220px;
+  height: 220px;
+
+  display: grid;
+  place-items: center;
+
+  transform: none;
+  background: transparent;
+  border-radius: 42px;
+
+  z-index: 100000;
+  isolation: isolate;
+  overflow: visible;
+
+  transition:
+    left 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.7s ease;
+}
+/* Liquid glass logo image */
+.logo-intro-icon-image {
+  position: relative;
+  z-index: 1;
+
+  width: 94%;
+  height: 94%;
+
+  object-fit: contain;
+  opacity: 0;
+
+  transition: opacity 0.65s ease;
+}
+
+/* Show the extracted logo */
+.logo-intro-reveal .logo-intro-icon-image,
+.logo-intro-form .logo-intro-icon-image,
+.logo-intro-moving .logo-intro-icon-image {
+  opacity: 1;
+}
+
+/* White rounded-square background */
+.logo-intro-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+
+  background: #ffffff;
+  border-radius: 42px;
+
+  opacity: 0;
+  transform: scale(0.15);
+
+  box-shadow:
+    0 12px 35px rgba(36, 123, 160, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* Background grows behind the logo */
+.logo-intro-form .logo-intro-icon::before {
+  animation: whiteIconExpand 0.6s
+    cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes whiteIconExpand {
+  from {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Keep background formed during movement */
+.logo-intro-moving .logo-intro-icon::before {
+  opacity: 1;
+  transform: scale(1);
+  animation: none;
+  border-radius: 13px;
+  transition: border-radius 0.7s ease;
+}
+
+/* Move the complete icon to the navbar */
+.logo-intro-icon-moving {
+  transform: none;
+  border-radius: 13px;
+}
+
+/* Hide original navbar logo until animation completes */
+.home-navbar .home-logo-icon.logo-intro-hidden {
+  opacity: 0 !important;
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .logo-intro-icon {
+    width: 150px;
+    height: 150px;
+
+    left: calc(50% - 75px);
+    top: calc(50% - 75px);
+
+    border-radius: 35px;
+  }
+}
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .logo-intro-icon,
+  .logo-intro-video,
+  .logo-intro-icon-image {
+    transition-duration: 0.01ms;
+  }
+
+  .logo-intro-form .logo-intro-icon::before {
+    animation-duration: 0.01ms;
+  }
+}
+.home-navbar .home-logo-icon {
+  opacity: 1;
+  transition: opacity 0.35s ease-in-out;
+}
+
+.home-navbar .home-logo-icon.logo-intro-hidden {
+  opacity: 0 !important;
+}
